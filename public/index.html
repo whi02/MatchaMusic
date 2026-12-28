@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MatchaMusic</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <p id="offline" role="alert" hidden>서버와 연결이 끊겼습니다. 다시 연결하는 중입니다.</p>
+
+  <main id="dashboard" class="view" tabindex="-1" autofocus>
+    <h1>MatchaMusic</h1>
+
+    <section id="closed" class="notice" hidden>
+      <p>음악 앱이 꺼져 있습니다</p>
+      <button type="button" class="open" data-action="open" aria-label="음악 앱 열기">음악 앱 열기</button>
+    </section>
+
+    <section id="denied" class="notice" hidden>
+      <p>음악 앱을 제어할 권한이 없습니다</p>
+      <p class="help">시스템 설정 &gt; 개인정보 보호 및 보안 &gt; 자동화에서, MatchaMusic을 실행한 터미널 앱의 ‘음악’ 항목을 켜 주세요.</p>
+    </section>
+
+    <section id="library" aria-label="플레이리스트">
+      <ul id="playlists"></ul>
+      <p id="library-message" class="help" role="status"></p>
+    </section>
+
+    <button type="button" id="bar" hidden>
+      <span id="bar-label"></span>
+      <span id="bar-title" class="clip"></span>
+    </button>
+  </main>
+
+  <section id="stage" class="view" tabindex="-1" aria-label="가사 무대" inert>
+    <div id="lyrics"></div>
+    <footer>
+      <div class="nowplaying">
+        <img id="art" alt="" hidden>
+        <div>
+          <h2 id="title" class="clip"></h2>
+          <p id="artist" class="clip"></p>
+        </div>
+      </div>
+      <nav aria-label="재생 조작">
+        <button type="button" data-action="previous" aria-label="이전 곡">이전</button>
+        <button type="button" id="playpause" data-action="playpause" aria-label="재생">재생</button>
+        <button type="button" data-action="next" aria-label="다음 곡">다음</button>
+        <button type="button" id="home" aria-label="대시보드 보기">대시보드</button>
+        <button type="button" id="fullscreen" aria-label="전체 화면 전환">전체 화면</button>
+      </nav>
+    </footer>
+  </section>
+</body>
+</html>
