@@ -90,6 +90,19 @@ test('Lyricsfile: a shape we cannot read throws', () => {
   }
 });
 
+test('Lyricsfile: a last line without end_ms never ends before its last word starts', () => {
+  const [line] = parseLyricsfile(`lines:
+- text: go now
+  start_ms: 1000
+  words:
+  - text: 'go '
+    start_ms: 1000
+  - text: now
+    start_ms: 9000
+`);
+  assert.deepEqual(shape([line]), [[1, 9.5, ['go ', 1, 9], ['now', 9, 9.5]]]);
+});
+
 const SONG = { title: 'Paper Boat', artist: 'Tin Drum', duration: 100 };
 const record = (over = {}) => ({
   id: 1,
@@ -132,6 +145,16 @@ test('pickRecord: another artist is rejected unless only one side is Hangul', ()
   assert.equal(picked([record({ artistName: 'IU' })], hangul), 1);
   assert.equal(picked([record({ artistName: 'IU (아이유)' })], hangul), 1);
   assert.equal(picked([record({ artistName: '다른 가수' })], hangul), null);
+});
+
+test('pickRecord: a cross-script artist must be within 1 s and loses to a real match', () => {
+  const song = { ...SONG, artist: '아이유' };
+  const cross = (over) => record({ artistName: 'IU', ...over });
+  assert.equal(picked([cross({ duration: 101 })], song), 1);
+  assert.equal(picked([cross({ duration: 99 })], song), 1);
+  assert.equal(picked([cross({ duration: 102 })], song), null);
+  const real = record({ id: 2, artistName: '아이유', duration: 103 });
+  assert.equal(picked([cross({ hasWordSync: true }), real], song), 2);
 });
 
 // answer(url) returns records, or a Response for anything else

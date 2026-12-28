@@ -78,7 +78,7 @@ export function parseLyricsfile(yaml) {
     const end = limit === undefined ? undefined : seconds(limit);
     if (!words.length) return [estimate(text, start, end)];
     const starts = words.map((word) => seconds(word.start_ms));
-    const last = end ?? estimate(text, start).end;
+    const last = end ?? Math.max(estimate(text, start).end, starts.at(-1) + 0.5);
     return [{ start, end: last, words: words.map((word, j) => ({ text: word.text, start: starts[j], end: starts[j + 1] ?? last })) }];
   });
 }
@@ -95,7 +95,9 @@ export function pickRecord(records, { title, artist, duration }) {
   const wantTitle = normalize(title);
   const wantArtist = normalize(artist);
   const off = (record) => Math.abs(record.duration - duration);
-  const sameArtist = (name) => name === wantArtist || hangul(name) !== hangul(wantArtist); // 아이유 is listed as IU
+  const named = (record) => normalize(record.artistName) === wantArtist;
+  // 아이유 is listed as IU: names in different scripts cannot be compared, so the length has to be closer
+  const sameArtist = (r) => named(r) || (hangul(normalize(r.artistName)) !== hangul(wantArtist) && off(r) <= 1);
   // LRCLIB lists some Korean songs as "English title (한글 제목)"
   const sameTitle = (name) =>
     normalize(name) === wantTitle ||
@@ -103,8 +105,8 @@ export function pickRecord(records, { title, artist, duration }) {
   return (
     records
       .filter((r) => (r.syncedLyrics || r.hasWordSync) && off(r) <= 3)
-      .filter((r) => sameTitle(r.trackName) && sameArtist(normalize(r.artistName)))
-      .sort((a, b) => Boolean(b.hasWordSync) - Boolean(a.hasWordSync) || off(a) - off(b))[0] ?? null
+      .filter((r) => sameTitle(r.trackName) && sameArtist(r))
+      .sort((a, b) => named(b) - named(a) || Boolean(b.hasWordSync) - Boolean(a.hasWordSync) || off(a) - off(b))[0] ?? null
   );
 }
 
