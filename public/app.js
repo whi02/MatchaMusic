@@ -1,4 +1,5 @@
 import { nextView } from './logic.js';
+import { updateStage } from './stage.js';
 
 const $ = (id) => document.getElementById(id);
 const blocked = (status) => status === 'closed' || status === 'denied';
@@ -36,6 +37,7 @@ function show(next) {
   $('dashboard').inert = view !== 'dashboard';
   $('stage').inert = view !== 'stage';
   $(view).focus({ preventScroll: true });
+  updateStage(state, view === 'stage');
   if (view === 'dashboard' && reachable()) loadPlaylists();
 }
 
@@ -84,6 +86,7 @@ async function read() {
   state = next;
   render();
   show(nextView(view, prev, next));
+  updateStage(state, view === 'stage');
   if (!blocked(next.status) && (!prev || blocked(prev.status))) loadPlaylists();
 }
 

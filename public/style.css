@@ -108,7 +108,93 @@ h1 {
 #bar:focus-visible { outline-offset: -3px; }
 #bar-label { flex: none; color: var(--matcha); }
 
-#lyrics { position: absolute; inset: 0; }
+#lyrics {
+  position: absolute;
+  inset: 0 0 10rem;
+  overflow: hidden;
+  font-size: min(6.4vw, 11.4vh);
+  /* the column is gone before it reaches the footer */
+  mask-image: linear-gradient(transparent, #000 16%, #000 88%, transparent);
+}
+.line {
+  position: absolute;
+  top: 0;
+  left: 5vw;
+  width: 86vw;
+  transform-origin: 0 0;
+  font-weight: 800;
+  letter-spacing: -.045em;
+  line-height: 1.14;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  visibility: hidden;
+  opacity: 0;
+  /* a slight overshoot makes the column feel sprung */
+  transition: transform .8s cubic-bezier(.3, 1.28, .42, 1), opacity .8s ease;
+}
+.line.near { visibility: visible; }
+.jump .line { transition: none; }
+.group, .word { display: inline-block; max-width: 100%; }
+/* one fixed gradient per word, slid by --p; the padding keeps tight glyphs inside the painted box */
+.word {
+  max-width: calc(100% + .16em);
+  margin: -.08em;
+  padding: .08em;
+  color: transparent;
+  background: linear-gradient(90deg, #fff 45.45%, rgb(255 255 255 / .3) 54.55%) no-repeat;
+  background-size: 220% 100%;
+  background-position: calc((1 - var(--p, 0)) * 100%) 0;
+  background-clip: text;
+  transition: transform .45s cubic-bezier(.3, 1.3, .5, 1);
+}
+.word.on { transform: translateY(-.05em); }
+.dots .group { margin-right: .06em; }
+.dots .word { font-size: .5em; }
+.dots .word.on { transform: scale(1.25); }
+
+/* light on the four edges; the centre stays pure black */
+#glows {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: .8;
+  transition: opacity .8s;
+}
+.glow { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: opacity 2.5s, visibility 0s 2.5s; }
+.glow.on { opacity: 1; visibility: visible; transition: opacity 2.5s; }
+/* a thin rim joins the four lights along the edges */
+.glow::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: .75;
+  box-shadow:
+    inset 2.2vmin 0 5vmin -2vmin var(--c1),
+    inset -2.2vmin 0 5vmin -2vmin var(--c2),
+    inset 0 2.2vmin 5vmin -2vmin var(--c3),
+    inset 0 -1.4vmin 4vmin -1.5vmin var(--c1);
+}
+.glow i {
+  position: absolute;
+  background: radial-gradient(closest-side, var(--c), color-mix(in srgb, var(--c) 38%, transparent) 45%, transparent);
+  animation: drift-y 17s ease-in-out infinite alternate;
+}
+.glow i:nth-child(1) { --c: var(--c1); left: -11vw; top: -15vh; width: 22vw; height: 100vh; }
+.glow i:nth-child(2) { --c: var(--c2); right: -11vw; top: 15vh; width: 22vw; height: 100vh; animation-duration: 13s; animation-direction: alternate-reverse; }
+.glow i:nth-child(3) { --c: var(--c3); top: -17vh; left: 15vw; width: 90vw; height: 32vh; animation-name: drift-x; animation-duration: 19s; }
+.glow i:nth-child(4) { --c: var(--c1); bottom: -19vh; left: -10vw; width: 90vw; height: 32vh; animation-name: drift-x; animation-duration: 15s; animation-direction: alternate-reverse; }
+@keyframes drift-x {
+  from { transform: translateX(-20vw) scale(.85); opacity: .7; }
+  to { transform: translateX(15vw) scale(1.1); opacity: 1; }
+}
+@keyframes drift-y {
+  from { transform: translateY(-14vh) scale(.9); opacity: 1; }
+  to { transform: translateY(20vh) scale(1.12); opacity: .65; }
+}
+#stage[inert] .glow i, [data-status="paused"] .glow i { animation-play-state: paused; }
+[data-status="paused"] #glows { opacity: .3; }
+
 #stage footer {
   position: absolute;
   inset: auto 0 0;
@@ -123,10 +209,39 @@ h1 {
 #art { flex: none; width: 5rem; height: 5rem; object-fit: cover; border-radius: .5rem; }
 #title { font-size: 1.5rem; font-weight: 800; letter-spacing: -.02em; }
 #artist { font-size: 1.125rem; color: var(--soft); }
-nav { display: flex; flex: none; gap: 1.5rem; }
+nav { position: relative; display: flex; flex: none; gap: 1.5rem; transition: opacity .6s; }
 nav button { padding: .5rem 0; font-size: 1rem; font-weight: 700; color: var(--soft); }
 nav button:is(:hover, :focus-visible) { color: #fff; }
 #playpause { min-width: 4.5em; }
+#stage.idle, #stage.idle * { cursor: none; }
+#stage.idle nav:not(:has(:focus-visible)) { opacity: 0; }
+
+/* no synced lyrics: the artwork and title take the whole stage */
+.titled #lyrics { display: none; }
+#stage.titled footer { top: 0; justify-content: flex-end; }
+.titled .nowplaying {
+  position: absolute;
+  inset: 0;
+  justify-content: center;
+  gap: 4vw;
+  padding: 0 7vw;
+  animation: appear 1.2s ease;
+}
+.titled #art { width: min(32vw, 57vh); height: min(32vw, 57vh); border-radius: 1.6vh; }
+.titled .nowplaying > div { max-width: 48vw; }
+.titled #title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  font-size: min(6.4vw, 11.4vh);
+  letter-spacing: -.045em;
+  line-height: 1.08;
+}
+.titled #artist { margin-top: .5em; font-size: min(2.4vw, 4.3vh); font-weight: 600; }
+@keyframes appear { from { opacity: 0; transform: translateY(2vh); } }
 [data-status="paused"] :is(#lyrics, .nowplaying) { opacity: .4; }
 #lyrics, .nowplaying { transition: opacity .4s; }
 
@@ -145,4 +260,8 @@ nav button:is(:hover, :focus-visible) { color: #fff; }
 @media (prefers-reduced-motion: reduce) {
   /* ids, to outrank the two scale rules above */
   #dashboard[inert], #stage[inert] { transform: none; filter: none; }
+  .line { transition: opacity .4s; }
+  .word { transition: none; }
+  .word.on, .dots .word.on { transform: none; }
+  #glows i, .titled .nowplaying { animation: none; }
 }
