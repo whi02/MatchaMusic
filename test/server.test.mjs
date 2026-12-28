@@ -170,6 +170,17 @@ test('a refused automation permission reads as denied, other failures throw', as
   await assert.rejects(realMusic.getState());
 });
 
+test('commands reach Music as the matching call, the playlist id as an argument', async (t) => {
+  const dir = await fakeOsascript(t, 'printf "%s\\n" "$@" > "$0.log"');
+  const sent = async () => (await readFile(join(dir, 'osascript.log'), 'utf8')).trim().split('\n');
+  for (const [action, call] of [['playpause', 'playpause()'], ['next', 'nextTrack()'], ['previous', 'previousTrack()']]) {
+    await realMusic.control(action);
+    assert.ok((await sent()).includes(`Application('Music').${call}`), action);
+  }
+  await realMusic.playPlaylist(ID);
+  assert.equal((await sent()).at(-1), ID);
+});
+
 test('artwork is read once per track and leaves no file behind', async (t) => {
   // writes the image to the last argument, like the AppleScript does, and records that path
   const dir = await fakeOsascript(t, 'for last; do :; done\nprintf "\\377\\330art" > "$last"\necho "$last" >> "$0.log"');

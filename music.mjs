@@ -23,8 +23,9 @@ const STATE = `function run() {
     try {
       out.position = music.playerPosition() || 0;
       out.at = Date.now();
-      const t = music.currentTrack;
-      out.track = { id: t.persistentID(), title: t.name(), artist: t.artist(), album: t.album(), duration: t.duration() || 0 };
+      // one call, so a track change cannot pair one song's id with another's title
+      const t = music.currentTrack.properties();
+      out.track = { id: t.persistentID, title: t.name, artist: t.artist, album: t.album, duration: t.duration || 0 };
     } catch (e) {}
   }
   return JSON.stringify(out);
@@ -33,7 +34,8 @@ const STATE = `function run() {
 const PLAYLISTS = `function run() {
   const music = Application('Music');
   if (!music.running()) return '[]';
-  return JSON.stringify(music.userPlaylists()
+  // not userPlaylists(), which omits the ones added from Apple Music
+  return JSON.stringify(music.playlists()
     .filter((p) => p.specialKind() === 'none')
     .map((p) => ({ id: p.persistentID(), name: p.name(), count: p.tracks.length }))
     .filter((p) => p.count));
@@ -47,6 +49,7 @@ const PLAY = `function run(argv) {
 const ARTWORK = `on run argv
   if application "Music" is not running then return
   tell application "Music"
+    if player state is stopped then return
     set t to current track
     if persistent ID of t is not item 1 of argv then return
     if (count of artworks of t) is 0 then return
