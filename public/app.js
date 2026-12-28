@@ -3,10 +3,32 @@ import { nextView } from './logic.js';
 const $ = (id) => document.getElementById(id);
 const blocked = (status) => status === 'closed' || status === 'denied';
 const active = (status) => status === 'playing' || status === 'paused';
+const OFFLINE = '서버와 연결이 끊겼습니다. 다시 연결하는 중입니다.';
+const NO_ANSWER = '음악 앱이 응답하지 않습니다. 권한을 묻는 창이 떠 있는지 확인해 주세요.';
 
 let view = 'dashboard'; // also the id of the visible element
 let state = null;
 let artId;
+let artTries;
+let artTimer;
+let leaves = 0; // times the user asked for the dashboard
+let ownExit = false;
+let listed; // the answer on screen, so an unchanged list keeps its focus and scroll
+let listMissing = false;
+let loading;
+
+const reachable = () => state && !blocked(state.status) && $('offline').hidden;
+const loadArt = () => ($('art').src = `/api/artwork?id=${encodeURIComponent(artId)}`);
+
+// rewriting the same text would make screen readers announce it again
+function say(id, text) {
+  if ($(id).textContent !== text) $(id).textContent = text;
+}
+
+function warn(text) {
+  say('offline', text);
+  $('offline').hidden = !text;
+}
 
 function show(next) {
   if (next === view) return;
@@ -14,6 +36,12 @@ function show(next) {
   $('dashboard').inert = view !== 'dashboard';
   $('stage').inert = view !== 'stage';
   $(view).focus({ preventScroll: true });
+  if (view === 'dashboard' && reachable()) loadPlaylists();
+}
+
+function goHome() {
+  leaves++;
+  show('dashboard');
 }
 
 function render() {
@@ -34,23 +62,24 @@ function render() {
 
   if (track?.id === artId) return;
   artId = track?.id;
+  artTries = 0;
+  clearTimeout(artTimer);
   // dropping src cancels the previous request, so late art never shows up
   $('art').hidden = true;
   $('art').removeAttribute('src');
-  if (artId) $('art').src = `/api/artwork?id=${encodeURIComponent(artId)}`;
+  if (artId) loadArt();
 }
 
 async function read() {
   let next;
   try {
     const res = await fetch('/api/state', { signal: AbortSignal.timeout(15_000) });
-    if (!res.ok) throw new Error(`state ${res.status}`);
+    if (!res.ok) return warn(NO_ANSWER);
     next = await res.json();
   } catch {
-    $('offline').hidden = false;
-    return;
+    return warn(OFFLINE);
   }
-  $('offline').hidden = true;
+  warn('');
   const prev = state;
   state = next;
   render();
@@ -94,46 +123,78 @@ function playlistItem({ id, name, count }) {
   button.append(label, size);
   button.ariaLabel = `${name}, ${count}곡 재생`;
   button.onclick = async () => {
+    const wasPlaying = state.status === 'playing';
+    const seen = leaves;
     enterFullscreen();
-    // the view has to move here: switching playlists does not change the status
-    if ((await post('/api/play', { playlistId: id })) && active(state.status)) show('stage');
+    const ok = await post('/api/play', { playlistId: id });
+    say('library-message', ok ? '' : '재생하지 못했습니다');
+    // switching playlists does not change the status, so nextView cannot move the view
+    if (ok && wasPlaying && seen === leaves && active(state.status)) show('stage');
   };
   item.append(button);
   return item;
 }
 
-async function loadPlaylists() {
+async function fetchPlaylists() {
   let message = '';
   try {
     const res = await fetch('/api/playlists');
     if (!res.ok) throw new Error(`playlists ${res.status}`);
-    const items = await res.json();
-    $('playlists').replaceChildren(...items.map(playlistItem));
-    if (!items.length) message = '플레이리스트가 없습니다';
+    const text = await res.text();
+    const items = JSON.parse(text);
+    if (text !== listed) {
+      $('playlists').replaceChildren(...items.map(playlistItem));
+      listed = text;
+    }
+    listMissing = !items.length;
+    if (listMissing) message = '플레이리스트가 없습니다';
   } catch {
-    message = '플레이리스트를 불러오지 못했습니다. 새로고침해 주세요.';
+    listMissing = true;
+    message = '플레이리스트를 불러오지 못했습니다.';
   }
-  $('library-message').textContent = message;
+  say('library-message', message);
 }
+
+const loadPlaylists = () => (loading ??= fetchPlaylists().finally(() => (loading = undefined)));
+
+setInterval(() => {
+  if (listMissing && view === 'dashboard' && reachable()) loadPlaylists();
+}, 5000);
 
 function enterFullscreen() {
   document.documentElement.requestFullscreen().catch(() => {});
 }
 
 function toggleFullscreen() {
-  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-  else enterFullscreen();
+  if (!document.fullscreenElement) return enterFullscreen();
+  ownExit = true;
+  document.exitFullscreen().catch(() => (ownExit = false));
 }
+
+// the browser keeps the first Esc for itself, so leaving fullscreen is the only sign of it
+document.addEventListener('fullscreenchange', () => {
+  if (document.fullscreenElement) return;
+  if (!ownExit) goHome();
+  ownExit = false;
+});
 
 for (const button of document.querySelectorAll('[data-action]')) {
   button.onclick = () => post('/api/control', { action: button.dataset.action });
 }
 $('bar').onclick = () => show('stage');
-$('home').onclick = () => show('dashboard');
+$('home').onclick = goHome;
+// a clicked button must not take focus, or Space would press it again
+document.querySelector('#stage nav').onmousedown = (event) => event.preventDefault();
 $('fullscreen').onclick = toggleFullscreen;
 $('art').onload = () => ($('art').hidden = false);
+// a streaming song's art can arrive late
+$('art').onerror = () => {
+  if (artTries++ < 3) artTimer = setTimeout(loadArt, 3000);
+};
 
 document.addEventListener('keydown', (event) => {
+  // a held Enter would click the focused button dozens of times a second
+  if (event.key === 'Enter' && event.repeat) event.preventDefault();
   if (event.metaKey || event.ctrlKey || event.altKey) return;
   // code, not key: with the Korean layout the F key types a Hangul letter
   if (event.code === 'Space') {
@@ -144,7 +205,7 @@ document.addEventListener('keydown', (event) => {
   } else if (event.code === 'KeyF' && !event.repeat) {
     toggleFullscreen();
   } else if (event.key === 'Escape') {
-    show('dashboard');
+    goHome();
   }
 });
 
