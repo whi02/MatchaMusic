@@ -16,7 +16,7 @@ const ID = /^[0-9A-F]{16}$/;
 const MAX_BODY = 1024;
 
 function send(res, status, body, type) {
-  res.writeHead(status, type ? { 'content-type': type } : {});
+  res.writeHead(status, { 'cache-control': 'no-store', ...(type && { 'content-type': type }) });
   res.end(body);
 }
 const json = (res, status, value) => send(res, status, JSON.stringify(value), 'application/json; charset=utf-8');

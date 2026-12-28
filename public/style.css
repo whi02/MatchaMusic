@@ -125,6 +125,7 @@ h1 {
   font-weight: 800;
   letter-spacing: -.045em;
   line-height: 1.14;
+  text-wrap: balance;
   word-break: keep-all;
   overflow-wrap: anywhere;
   visibility: hidden;
@@ -202,11 +203,12 @@ h1 {
   align-items: flex-end;
   justify-content: space-between;
   gap: 2rem;
-  padding: 2.5rem 3rem;
+  padding: 2.5rem 5vw;
 }
 .nowplaying { display: flex; align-items: center; gap: 1.25rem; min-width: 0; }
 .nowplaying > div { min-width: 0; }
 #art { flex: none; width: 5rem; height: 5rem; object-fit: cover; border-radius: .5rem; }
+#art[src][hidden] { display: block !important; visibility: hidden; } /* holds its place while loading */
 #title { font-size: 1.5rem; font-weight: 800; letter-spacing: -.02em; }
 #artist { font-size: 1.125rem; color: var(--soft); }
 nav { position: relative; display: flex; flex: none; gap: 1.5rem; transition: opacity .6s; }

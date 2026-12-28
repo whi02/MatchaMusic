@@ -1,5 +1,5 @@
 import { nextView } from './logic.js';
-import { updateStage } from './stage.js';
+import { keepAwake, updateStage } from './stage.js';
 
 const $ = (id) => document.getElementById(id);
 const blocked = (status) => status === 'closed' || status === 'denied';
@@ -29,6 +29,7 @@ function say(id, text) {
 function warn(text) {
   say('offline', text);
   $('offline').hidden = !text;
+  if (text) keepAwake(false); // the monitor may sleep while nothing can be read
 }
 
 function show(next) {
@@ -193,6 +194,7 @@ $('art').onload = () => ($('art').hidden = false);
 // a streaming song's art can arrive late
 $('art').onerror = () => {
   if (artTries++ < 3) artTimer = setTimeout(loadArt, 3000);
+  else $('art').removeAttribute('src');
 };
 
 document.addEventListener('keydown', (event) => {

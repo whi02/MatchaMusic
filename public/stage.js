@@ -45,14 +45,13 @@ function reset() {
 
 async function load() {
   const { track } = state;
-  if (!track) return stage.classList.add('titled');
+  if (!track?.duration) return stage.classList.add('titled'); // a stream can report its length late
   const mine = (request = new AbortController());
   const query = new URLSearchParams({ title: track.title, artist: track.artist, duration: track.duration });
   let status;
   let body;
   try {
-    // no-store keeps lyrics out of the browser's disk cache
-    const res = await fetch(`/api/lyrics?${query}`, { signal: mine.signal, cache: 'no-store' });
+    const res = await fetch(`/api/lyrics?${query}`, { signal: mine.signal });
     status = res.status;
     if (res.ok) body = await res.json();
   } catch {}
@@ -63,7 +62,8 @@ async function load() {
     return run();
   }
   stage.classList.add('titled');
-  if (!body && status !== 400) retry = setTimeout(load, 15_000);
+  // the next read looks again, and only while the stage is visible
+  if (!body && status !== 400) retry = setTimeout(() => (request = null), 15_000);
 }
 
 const element = (tag, name) => Object.assign(document.createElement(tag), { className: name });
@@ -111,11 +111,11 @@ function place(index, jump) {
   // centred a little above the middle of the screen, and never down into the bottom fade
   const top = Math.min(innerHeight * 0.47 - own / 2, height * 0.87 - own);
   const tops = new Map();
-  for (let i = Math.max(index, 0), y = top; i <= index + 3 && i < rows.length; i++) {
+  for (let i = Math.max(index, 0), y = top; i <= index + 5 && i < rows.length; i++) {
     tops.set(i, y);
     y += room(i);
   }
-  for (let i = index - 1, y = top; i >= Math.max(index - 3, 0); i--) {
+  for (let i = index - 1, y = top; i >= Math.max(index - 5, 0); i--) {
     y -= room(i);
     tops.set(i, y);
   }
@@ -148,11 +148,12 @@ function paint(row, t) {
 }
 
 function swell() {
-  if (calm.matches) return;
+  if (calm.matches || state.status !== 'playing') return;
   const timing = { duration: 1600, easing: 'ease-in-out' };
-  glows.animate([{ opacity: 0.8 }, { opacity: 1, offset: 0.25 }, { opacity: 0.8 }], timing);
+  // no end keyframes: both ends follow the current value, so a restart never drops
+  glows.animate([{ opacity: 1, offset: 0.25 }], timing);
   // `scale` composes with the drift, which owns `transform`
-  for (const light of glows.querySelectorAll('.on i')) light.animate([{ scale: 1 }, { scale: 1.22, offset: 0.25 }, { scale: 1 }], timing);
+  for (const light of glows.querySelectorAll('.on i')) light.animate([{ scale: 1.22, offset: 0.25 }], timing);
 }
 
 function run() {
@@ -204,7 +205,7 @@ async function acquire() {
     sentinel = next;
   } catch {} // refused on low battery, or unsupported
 }
-function keepAwake(want) {
+export function keepAwake(want) {
   if (want === wanted) return;
   wanted = want;
   if (want) acquire();

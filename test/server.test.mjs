@@ -35,7 +35,7 @@ async function start(t, overrides = {}, lyrics = { find: async () => null }) {
     new Promise((resolve, reject) => {
       const req = request({ host: '127.0.0.1', port, path, method, headers }, async (res) => {
         const data = Buffer.concat(await res.toArray());
-        resolve({ status: res.statusCode, type: res.headers['content-type'], data, json: () => JSON.parse(data) });
+        resolve({ status: res.statusCode, type: res.headers['content-type'], cache: res.headers['cache-control'], data, json: () => JSON.parse(data) });
       });
       req.on('error', reject);
       req.end(body);
@@ -112,7 +112,7 @@ test('serves artwork with its real content type, 404 without art', async (t) => 
   const art = { [ID]: PNG, FEDCBA9876543210: JPEG };
   const { send } = await start(t, { getArtwork: async (id) => art[id] ?? null });
   const png = await send(`/api/artwork?id=${ID}`);
-  assert.deepEqual([png.status, png.type, png.data], [200, 'image/png', PNG]);
+  assert.deepEqual([png.status, png.type, png.cache, png.data], [200, 'image/png', 'no-store', PNG]);
   assert.equal((await send('/api/artwork?id=FEDCBA9876543210')).type, 'image/jpeg');
   assert.equal((await send('/api/artwork?id=1111111111111111')).status, 404);
   assert.equal((await send('/api/artwork')).status, 404);
@@ -123,7 +123,7 @@ test('passes a lyrics query to find and returns its lines', async (t) => {
   const lines = [{ start: 1, end: 2, words: [{ text: 'made up', start: 1, end: 2 }] }];
   const { send } = await start(t, {}, { find: async (song) => (asked.push(song), song.title === 'none' ? null : lines) });
   const res = await send(`/api/lyrics?${new URLSearchParams({ title: '종이 & 배', artist: 'a', duration: '186.5' })}`);
-  assert.deepEqual([res.status, res.json()], [200, { lines }]);
+  assert.deepEqual([res.status, res.cache, res.json()], [200, 'no-store', { lines }]);
   assert.deepEqual(asked, [{ title: '종이 & 배', artist: 'a', duration: 186.5 }]);
   assert.deepEqual((await send('/api/lyrics?title=none&artist=a&duration=1')).json(), { lines: null });
 });
