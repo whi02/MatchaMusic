@@ -13,7 +13,7 @@ const STATE = { status: 'playing', track: { id: ID, title: 't', artist: 'a', alb
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1]);
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 1]);
 
-async function start(t, overrides = {}) {
+async function start(t, overrides = {}, lyrics = { find: async () => null }) {
   const calls = [];
   const music = {
     getState: async () => (calls.push(['getState']), STATE),
@@ -23,7 +23,7 @@ async function start(t, overrides = {}) {
     getArtwork: async () => null,
     ...overrides,
   };
-  const server = createApp({ music });
+  const server = createApp({ music, lyrics });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => server.close());
@@ -116,6 +116,33 @@ test('serves artwork with its real content type, 404 without art', async (t) => 
   assert.equal((await send('/api/artwork?id=FEDCBA9876543210')).type, 'image/jpeg');
   assert.equal((await send('/api/artwork?id=1111111111111111')).status, 404);
   assert.equal((await send('/api/artwork')).status, 404);
+});
+
+test('passes a lyrics query to find and returns its lines', async (t) => {
+  const asked = [];
+  const lines = [{ start: 1, end: 2, words: [{ text: 'made up', start: 1, end: 2 }] }];
+  const { send } = await start(t, {}, { find: async (song) => (asked.push(song), song.title === 'none' ? null : lines) });
+  const res = await send(`/api/lyrics?${new URLSearchParams({ title: '종이 & 배', artist: 'a', duration: '186.5' })}`);
+  assert.deepEqual([res.status, res.json()], [200, { lines }]);
+  assert.deepEqual(asked, [{ title: '종이 & 배', artist: 'a', duration: 186.5 }]);
+  assert.deepEqual((await send('/api/lyrics?title=none&artist=a&duration=1')).json(), { lines: null });
+});
+
+test('rejects an incomplete lyrics query without looking', async (t) => {
+  const { send } = await start(t, {}, { find: () => assert.fail('looked up') });
+  for (const query of ['', 'artist=a&duration=1', 'title=t&duration=1', 'title=&artist=a&duration=1', 'title=t&artist=%20&duration=1', 'title=t&artist=a']) {
+    assert.equal((await send(`/api/lyrics?${query}`)).status, 400, query);
+  }
+  for (const duration of ['', '0', '-1', 'abc', 'Infinity']) {
+    assert.equal((await send(`/api/lyrics?title=t&artist=a&duration=${duration}`)).status, 400, duration);
+  }
+});
+
+test('a lyrics failure is a 502', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const { send } = await start(t, {}, { find: async () => Promise.reject(new Error('LRCLIB 500')) });
+  const res = await send('/api/lyrics?title=t&artist=a&duration=1');
+  assert.deepEqual([res.status, res.json()], [502, { error: 502 }]);
 });
 
 test('serves files from public/ only', async (t) => {

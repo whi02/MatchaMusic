@@ -1,0 +1,165 @@
+import { readFileSync } from 'node:fs';
+
+const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url)));
+const SEARCH = 'https://lrclib.net/api/search';
+const CACHE_SIZE = 50;
+
+const sizeOf = (text) => [...text.replace(/\s/g, '')].length;
+
+// Splits a line into words and shares start..end among them by character count.
+function spread(text, start, end) {
+  const unspaced = !/\s/.test(text) && /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text);
+  const parts = unspaced ? [...text] : text.match(/\S+\s*/g);
+  const total = sizeOf(text);
+  let done = 0;
+  const now = () => start + ((end - start) * done) / total;
+  return parts.map((part) => {
+    const from = now();
+    done += sizeOf(part);
+    return { text: part, start: from, end: now() };
+  });
+}
+
+// A line without word timing stays lit for a time that fits its length, not until the next one.
+function estimate(text, start, limit = Infinity) {
+  const end = Math.min(limit, start + sizeOf(text) * 0.35 + 0.5);
+  return { start, end, words: spread(text, start, end) };
+}
+
+export function parseLrc(text) {
+  const rows = [];
+  for (const row of text.split(/\r?\n/)) {
+    const [, stamps, rest] = row.match(/^\s*((?:\[\d+:\d+(?:\.\d+)?\]\s*)*)(.*)$/);
+    for (const [, min, sec] of stamps.matchAll(/\[(\d+):([\d.]+)\]/g)) {
+      rows.push({ start: min * 60 + Number(sec), text: rest.trim() });
+    }
+  }
+  rows.sort((a, b) => a.start - b.start);
+  // blank rows only mark where the line before them ends
+  return rows.flatMap((row, i) => (row.text ? [estimate(row.text, row.start, rows[i + 1]?.start)] : []));
+}
+
+function scalar(raw = '') {
+  const quote = raw[0];
+  if (quote === '|' || quote === '>') throw new Error('unsupported block string');
+  if (quote !== "'" && quote !== '"') return raw;
+  if (raw.length < 2 || !raw.endsWith(quote)) throw new Error('unterminated string');
+  return quote === '"' ? JSON.parse(raw) : raw.slice(1, -1).replaceAll("''", "'");
+}
+
+function seconds(value) {
+  if (!/^\d+$/.test(value)) throw new Error('bad time');
+  return value / 1000;
+}
+
+// Reads only the `lines:` block in the layout LRCLIB writes. Anything else throws.
+export function parseLyricsfile(yaml) {
+  const rows = yaml.split(/\r?\n/);
+  const from = rows.indexOf('lines:');
+  if (from < 0) return [];
+  const lines = [];
+  for (const row of rows.slice(from + 1)) {
+    if (!row.trim()) continue;
+    if (/^[^ -]/.test(row)) break; // next top-level key
+    const field = row.trimEnd().match(/^( *)(- )?(\w+):(?: (.*))?$/);
+    if (!field) throw new Error('unexpected lyricsfile row');
+    const [, indent, dash, key, raw] = field;
+    if (dash && indent === '') lines.push({ words: [] });
+    else if (dash) lines.at(-1).words.push({});
+    const inWord = indent.length + (dash ? 2 : 0) === 4;
+    const target = inWord ? lines.at(-1).words.at(-1) : lines.at(-1);
+    if (key !== 'words') target[key] = scalar(raw);
+  }
+  return lines.flatMap((line, i) => {
+    const { text = '', words } = line;
+    if (!text.trim()) return [];
+    const start = seconds(line.start_ms);
+    const limit = line.end_ms ?? lines[i + 1]?.start_ms;
+    const end = limit === undefined ? undefined : seconds(limit);
+    if (!words.length) return [estimate(text, start, end)];
+    const starts = words.map((word) => seconds(word.start_ms));
+    const last = end ?? estimate(text, start).end;
+    return [{ start, end: last, words: words.map((word, j) => ({ text: word.text, start: starts[j], end: starts[j + 1] ?? last })) }];
+  });
+}
+
+const bare = (text) => text.replace(/[^\p{L}\p{M}\p{N}]/gu, '');
+function normalize(value) {
+  const text = String(value ?? '').normalize('NFKC').toLowerCase();
+  // a name that is all brackets keeps them, so it cannot match every other such name
+  return bare(text.replace(/\([^)]*\)|\[[^\]]*\]/g, '').replace(/\s(?:feat|ft)\..*$/, '')) || bare(text);
+}
+const hangul = (text) => /\p{Script=Hangul}/u.test(text);
+
+export function pickRecord(records, { title, artist, duration }) {
+  const wantTitle = normalize(title);
+  const wantArtist = normalize(artist);
+  const off = (record) => Math.abs(record.duration - duration);
+  const sameArtist = (name) => name === wantArtist || hangul(name) !== hangul(wantArtist); // 아이유 is listed as IU
+  // LRCLIB lists some Korean songs as "English title (한글 제목)"
+  const sameTitle = (name) =>
+    normalize(name) === wantTitle ||
+    (hangul(wantTitle) && [...String(name).normalize('NFKC').matchAll(/[([]([^)\]]*)[)\]]/g)].some(([, inner]) => normalize(inner) === wantTitle));
+  return (
+    records
+      .filter((r) => (r.syncedLyrics || r.hasWordSync) && off(r) <= 3)
+      .filter((r) => sameTitle(r.trackName) && sameArtist(normalize(r.artistName)))
+      .sort((a, b) => Boolean(b.hasWordSync) - Boolean(a.hasWordSync) || off(a) - off(b))[0] ?? null
+  );
+}
+
+function linesOf({ lyricsfile, syncedLyrics }) {
+  let lines = [];
+  try {
+    lines = parseLyricsfile(lyricsfile ?? '');
+  } catch {
+    // fall back to the LRC text
+  }
+  if (!lines.length) lines = parseLrc(syncedLyrics ?? '');
+  return lines.length ? lines : null;
+}
+
+export function createLyrics({ fetch }) {
+  const cache = new Map(); // song key -> promise of lines, least recently used first
+  let blockedUntil = 0;
+
+  async function search(params) {
+    if (Date.now() < blockedUntil) throw new Error('LRCLIB rate limit, waiting');
+    const res = await fetch(`${SEARCH}?${new URLSearchParams(params)}`, {
+      headers: { 'user-agent': `MatchaMusic/${version}` },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (res.status === 429) {
+      const wait = Number(res.headers.get('retry-after') || NaN);
+      blockedUntil = Date.now() + (Number.isFinite(wait) ? wait : 60) * 1000;
+    }
+    if (!res.ok) throw new Error(`LRCLIB ${res.status}`);
+    // a parse error message quotes the body, which holds lyrics, and the server logs messages
+    return res.json().catch(() => {
+      throw new Error('LRCLIB sent an unreadable body');
+    });
+  }
+
+  async function lookup(song) {
+    const { title, artist } = song;
+    const record =
+      pickRecord(await search({ track_name: title, artist_name: artist }), song) ??
+      pickRecord(await search({ track_name: title }), song);
+    return record && linesOf(record);
+  }
+
+  return {
+    find(song) {
+      const key = JSON.stringify([song.title, song.artist, song.duration]);
+      let result = cache.get(key);
+      cache.delete(key);
+      if (!result) {
+        result = lookup(song);
+        result.catch(() => cache.get(key) === result && cache.delete(key));
+      }
+      cache.set(key, result);
+      if (cache.size > CACHE_SIZE) cache.delete(cache.keys().next().value);
+      return result;
+    },
+  };
+}

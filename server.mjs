@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createLyrics } from './lyrics.mjs';
 import * as realMusic from './music.mjs';
 
 const PUBLIC = fileURLToPath(new URL('./public', import.meta.url));
@@ -37,7 +38,7 @@ async function readBody(req) {
   return size > MAX_BODY ? null : Buffer.concat(chunks).toString();
 }
 
-export function createApp({ music }) {
+export function createApp({ music, lyrics }) {
   let reading;
   const readState = () => (reading ??= music.getState().finally(() => (reading = undefined)));
 
@@ -75,6 +76,19 @@ export function createApp({ music }) {
       const type = imageType(art);
       return type ? send(res, 200, art, type) : fail(res, 404);
     }
+    if (pathname === '/api/lyrics') {
+      const [title, artist, duration] = ['title', 'artist', 'duration'].map((key) => searchParams.get(key)?.trim());
+      const seconds = Number(duration);
+      if (!title || !artist || !(seconds > 0 && seconds < Infinity)) return fail(res, 400);
+      let lines;
+      try {
+        lines = await lyrics.find({ title, artist, duration: seconds });
+      } catch (err) {
+        console.error(err.message);
+        return fail(res, 502);
+      }
+      return json(res, 200, { lines });
+    }
     let file, data;
     try {
       file = join(PUBLIC, decodeURIComponent(pathname === '/' ? '/index.html' : pathname));
@@ -105,7 +119,7 @@ export function createApp({ music }) {
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.PORT || 4747);
-  const server = createApp({ music: realMusic });
+  const server = createApp({ music: realMusic, lyrics: createLyrics({ fetch }) });
   server.on('error', (err) => {
     if (err.code !== 'EADDRINUSE') throw err;
     console.error(`포트 ${port}가 이미 사용 중입니다. 다른 포트로 실행하세요: PORT=${port + 1} npm start`);
