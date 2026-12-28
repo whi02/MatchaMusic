@@ -1,0 +1,99 @@
+import { execFile } from 'node:child_process';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
+
+const run = promisify(execFile);
+const exec = async (file, args) => (await run(file, args, { timeout: 10_000 })).stdout;
+// values travel as arguments after "--", never inside the script text
+const jxa = (script, ...args) => exec('osascript', ['-l', 'JavaScript', '-e', script, '--', ...args]);
+
+export const ACTIONS = ['open', 'playpause', 'next', 'previous'];
+const COMMANDS = { playpause: 'playpause', next: 'nextTrack', previous: 'previousTrack' };
+
+// Reading anything but running() would launch Music.
+const STATE = `function run() {
+  const music = Application('Music');
+  const out = { status: 'closed', track: null, position: 0, at: Date.now() };
+  if (!music.running()) return JSON.stringify(out);
+  const state = music.playerState();
+  out.status = state === 'stopped' || state === 'paused' ? state : 'playing';
+  if (state !== 'stopped') {
+    try {
+      out.position = music.playerPosition() || 0;
+      out.at = Date.now();
+      const t = music.currentTrack;
+      out.track = { id: t.persistentID(), title: t.name(), artist: t.artist(), album: t.album(), duration: t.duration() || 0 };
+    } catch (e) {}
+  }
+  return JSON.stringify(out);
+}`;
+
+const PLAYLISTS = `function run() {
+  const music = Application('Music');
+  if (!music.running()) return '[]';
+  return JSON.stringify(music.userPlaylists()
+    .filter((p) => p.specialKind() === 'none')
+    .map((p) => ({ id: p.persistentID(), name: p.name(), count: p.tracks.length }))
+    .filter((p) => p.count));
+}`;
+
+const PLAY = `function run(argv) {
+  Application('Music').playlists.whose({ persistentID: argv[0] })[0].play();
+}`;
+
+// AppleScript, because JXA cannot write the raw artwork data cleanly
+const ARTWORK = `on run argv
+  if application "Music" is not running then return
+  tell application "Music"
+    set t to current track
+    if persistent ID of t is not item 1 of argv then return
+    if (count of artworks of t) is 0 then return
+    set art to raw data of artwork 1 of t
+  end tell
+  set f to open for access (POSIX file (item 2 of argv)) with write permission
+  write art to f
+  close access f
+end run`;
+
+export async function getState() {
+  try {
+    return JSON.parse(await jxa(STATE));
+  } catch (err) {
+    if (!err.stderr?.includes('-1743')) throw err;
+    return { status: 'denied', track: null, position: 0, at: Date.now() };
+  }
+}
+
+export async function getPlaylists() {
+  return JSON.parse(await jxa(PLAYLISTS));
+}
+
+export async function playPlaylist(id) {
+  await jxa(PLAY, id);
+}
+
+export async function control(action) {
+  if (action === 'open') await exec('open', ['-ga', 'Music']);
+  else await jxa(`Application('Music').${COMMANDS[action]}()`);
+}
+
+let lastArt;
+
+export async function getArtwork(trackId) {
+  if (lastArt?.id === trackId) return lastArt.data;
+  const dir = await mkdtemp(join(tmpdir(), 'matchamusic-'));
+  try {
+    const file = join(dir, 'art');
+    await exec('osascript', ['-e', ARTWORK, '--', trackId, file]);
+    const data = await readFile(file).catch((err) => {
+      if (err.code !== 'ENOENT') throw err;
+      return null;
+    });
+    if (data) lastArt = { id: trackId, data };
+    return data;
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}

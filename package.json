@@ -1,0 +1,14 @@
+{
+  "name": "matchamusic",
+  "version": "0.1.0",
+  "description": "Flowing lyrics on your monitor for whatever the Mac Music app plays",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test"
+  }
+}
