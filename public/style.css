@@ -198,8 +198,8 @@ h1 {
 .quiet .nowplaying { transform: none; }
 .nowplaying > div { max-width: 64vw; margin-top: 4vh; }
 #art {
-  width: min(70vh, 60vw);
-  height: min(70vh, 60vw);
+  width: min(66vh, 60vw);
+  height: min(66vh, 60vw);
   object-fit: cover;
   border-radius: 1.6vh;
   animation: breathe 14s ease-in-out infinite alternate;

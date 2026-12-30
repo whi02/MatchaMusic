@@ -87,7 +87,9 @@ function extend(row, gap, { text, end }) {
 export function toRows(lines) {
   const rows = [];
   for (const line of lines) {
-    const first = rows.length;
+    const last = rows.at(-1);
+    // a line that starts over the one before joins it, or the rest of that line would never show
+    const first = last?.start > line.words[0]?.start ? last.first : rows.length;
     let row;
     for (const word of wordsOf(line)) {
       cut(word).forEach((piece, i) => {
@@ -99,7 +101,7 @@ export function toRows(lines) {
       });
     }
   }
-  return rows;
+  return rows.sort((a, b) => a.start - b.start);
 }
 
 // 0 to 1 as the stack moves: 0.17 s, no bounce
