@@ -107,6 +107,10 @@ function normalize(value) {
 }
 const hangul = (text) => /\p{Script=Hangul}/u.test(text);
 
+// "Song (Japanese Ver.)" is as long as the original and has other words
+const LANGUAGES = [/japanese|日本語|일본어/i, /english|영어/i, /korean|한국어/i, /chinese|中文|중국어/i];
+const languageOf = (title) => LANGUAGES.findIndex((name) => name.test(title));
+
 export function pickRecord(records, { title, artist, duration }) {
   const wantTitle = normalize(title);
   const wantArtist = normalize(artist);
@@ -121,7 +125,7 @@ export function pickRecord(records, { title, artist, duration }) {
   return (
     records
       .filter((r) => (r.syncedLyrics || r.hasWordSync) && off(r) <= 3)
-      .filter((r) => sameTitle(r.trackName) && sameArtist(r))
+      .filter((r) => sameTitle(r.trackName) && languageOf(r.trackName) === languageOf(title) && sameArtist(r))
       .sort((a, b) => named(b) - named(a) || Boolean(b.hasWordSync) - Boolean(a.hasWordSync) || off(a) - off(b))[0] ?? null
   );
 }

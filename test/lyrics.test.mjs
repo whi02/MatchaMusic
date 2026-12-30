@@ -165,6 +165,15 @@ test('pickRecord: titles ignore brackets, feat., case, spaces and symbols', () =
   assert.equal(picked([record({ trackName: '(Intro)' })]), null);
 });
 
+test('pickRecord: a version sung in another language is another song', () => {
+  const japanese = { ...SONG, title: 'Paper Boat (Japanese Ver.)' };
+  assert.equal(picked([record()], japanese), null);
+  assert.equal(picked([record(), record({ id: 2, trackName: 'Paper Boat (Japanese Ver.)', hasWordSync: true })], { ...SONG, title: 'Paper Boat' }), 1);
+  assert.equal(picked([record(), record({ id: 2, trackName: 'Paper Boat (日本語バージョン)' })], japanese), 2);
+  assert.equal(picked([record({ trackName: 'Paper Boat (English Version)' })]), null);
+  assert.equal(picked([record({ trackName: 'Broken English' })], { ...SONG, title: 'Broken English' }), 1);
+});
+
 test('pickRecord: a Hangul title also matches the bracketed half of a translated title', () => {
   const song = { ...SONG, title: '종이배' };
   assert.equal(picked([record({ trackName: 'Night Letter (종이배)' })], song), 1);
