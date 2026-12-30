@@ -248,3 +248,15 @@ export function offsetHint(tenths) {
 const LEVELS = [100, 60, 30]; // percent
 export const parseBrightness = (stored) => LEVELS.find((level) => String(level) === stored) ?? 100;
 export const nextBrightness = (level) => LEVELS[(LEVELS.indexOf(level) + 1) % LEVELS.length];
+
+const SLOW = 0.5; // words a second: this or less is the calmest light
+const FAST_SINGING = 4.5; // words a second: rap; a ballad is near 1, most songs 2 to 3
+
+// 0 to 1: how dense the singing is from 3 s before t to 3 s after
+export function paceAt(rows, t) {
+  let words = 0;
+  for (const { text, start } of rows) {
+    if (start >= t - 3 && start < t + 3) words += text.split(' ').length;
+  }
+  return clamp((words / 6 - SLOW) / (FAST_SINGING - SLOW), 0, 1);
+}

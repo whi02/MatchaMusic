@@ -1,4 +1,4 @@
-import { cameraAt, floorAt, glide, hasDarkEdge, heldAt, iconFor, lineIndexAt, offsetHint, offsetKey, parseOffset, pickColors, positionAt, quietAt, toRows } from './logic.js';
+import { cameraAt, floorAt, glide, hasDarkEdge, heldAt, iconFor, lineIndexAt, offsetHint, offsetKey, paceAt, parseOffset, pickColors, positionAt, quietAt, toRows } from './logic.js';
 
 const $ = (id) => document.getElementById(id);
 const stage = $('stage');
@@ -214,6 +214,21 @@ addEventListener('resize', () => {
   clear();
   run();
 });
+
+// the neon light turns faster and glows brighter while the singing is dense; without lyrics it stays as styled
+function paceLight() {
+  if (!visible) return;
+  const pace = rows.length && !calm.matches ? paceAt(rows, shownAt) : undefined;
+  // below 1, so that the pulse on each word still shows
+  if (pace === undefined) glows.style.removeProperty('--glow');
+  else glows.style.setProperty('--glow', (0.5 + 0.4 * pace).toFixed(2));
+  const rate = pace === undefined ? 1 : 0.5 + 1.5 * pace;
+  for (const animation of glows.getAnimations({ subtree: true })) {
+    // unlike a new duration, this keeps the light where it is
+    if (animation.animationName === 'spin') animation.updatePlaybackRate(rate);
+  }
+}
+setInterval(paceLight, 1000);
 
 // album colors: the hidden glow layer takes them and the two layers cross-fade
 let painted;

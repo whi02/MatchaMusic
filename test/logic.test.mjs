@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cameraAt, floorAt, glide, hasDarkEdge, heldAt, iconFor, lineIndexAt, nextBrightness, nextView, offsetHint, offsetKey, parseBrightness, parseOffset, pickColors, positionAt, quietAt, toRows } from '../public/logic.js';
+import { cameraAt, floorAt, glide, hasDarkEdge, heldAt, iconFor, lineIndexAt, nextBrightness, nextView, offsetHint, offsetKey, paceAt, parseBrightness, parseOffset, pickColors, positionAt, quietAt, toRows } from '../public/logic.js';
 
 const state = (status, id = 'A', more = {}) => ({
   status,
@@ -335,4 +335,24 @@ test('parseBrightness: a missing or bad stored value is full brightness', () => 
   assert.equal(parseBrightness('60'), 60);
   assert.equal(parseBrightness('30'), 30);
   for (const stored of [null, '', '0', '45', 'dark']) assert.equal(parseBrightness(stored), 100, String(stored));
+});
+
+// rows sung at an even rate from 10 s to 40 s
+const evenly = (perSecond) => Array.from({ length: 30 * perSecond }, (_, i) => ({ text: 'la', start: 10 + i / perSecond }));
+
+test('paceAt: a ballad, a pop song and a rap stay apart between 0 and 1', () => {
+  const [ballad, pop, rap] = [1, 2.5, 5].map((rate) => paceAt(evenly(rate), 25));
+  assert.ok(ballad > 0 && ballad < 0.25, String(ballad));
+  assert.ok(pop > 0.35 && pop < 0.65, String(pop));
+  assert.equal(rap, 1);
+});
+
+test('paceAt: a rest is 0', () => {
+  for (const t of [0, 60]) assert.equal(paceAt(evenly(2), t), 0);
+  assert.equal(paceAt([], 5), 0);
+});
+
+test('paceAt: words that share a row all count', () => {
+  const pairs = evenly(1).map((row) => ({ ...row, text: 'la la' }));
+  assert.equal(paceAt(pairs, 25), paceAt(evenly(2), 25));
 });
