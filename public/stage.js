@@ -1,4 +1,4 @@
-import { lineIndexAt, pickColors, positionAt, withBreaks } from './logic.js';
+import { cameraAt, floorAt, glide, hasDarkEdge, heldAt, iconFor, lineIndexAt, pickColors, positionAt, quietAt, toRows } from './logic.js';
 
 const $ = (id) => document.getElementById(id);
 const stage = $('stage');
@@ -7,8 +7,7 @@ const glows = $('glows');
 const art = $('art');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const MATCHA = ['#a8d46f', '#3f9e7a', '#d9e58c'];
-const SHRUNK = 0.56;
-const OPACITY = { '-2': 0.1, '-1': 0.24, 0: 1, 1: 1, 2: 0.55 }; // by distance from the current line
+const AHEAD = 0.05; // seconds the stage runs ahead of the song: a landing word takes that long to be seen
 
 let state;
 let visible = false;
@@ -16,7 +15,9 @@ let trackId; // of what is on the stage
 let request = null; // the lyrics lookup for that track
 let retry;
 let rows = [];
+const onScreen = new Map(); // row index -> its element and size
 let current;
+let shownAt; // seconds into the song, AHEAD included
 let frame;
 
 export function updateStage(next, shown) {
@@ -38,14 +39,14 @@ function reset() {
   request = null;
   clearTimeout(retry);
   rows = [];
-  current = undefined;
-  box.replaceChildren();
-  stage.classList.remove('titled');
+  shownAt = undefined;
+  clear();
+  stage.classList.add('quiet');
 }
 
 async function load() {
   const { track } = state;
-  if (!track?.duration) return stage.classList.add('titled'); // a stream can report its length late
+  if (!track?.duration) return; // a stream can report its length late
   const mine = (request = new AbortController());
   const query = new URLSearchParams({ title: track.title, artist: track.artist, duration: track.duration });
   let status;
@@ -57,125 +58,137 @@ async function load() {
   } catch {}
   if (mine.signal.aborted) return; // the song changed while we were waiting
   if (body?.lines?.length) {
-    stage.classList.remove('titled');
-    build(body.lines);
+    rows = toRows(body.lines);
     return run();
   }
-  stage.classList.add('titled');
   // the next read looks again, and only while the stage is visible
   if (!body && status !== 400) retry = setTimeout(() => (request = null), 15_000);
 }
 
 const element = (tag, name) => Object.assign(document.createElement(tag), { className: name });
 
-function build(lines) {
-  rows = withBreaks(lines).map(({ start, words, dots }) => {
-    const el = element('p', dots ? 'line dots' : 'line');
-    let group; // syllables of one word, so a line never breaks inside it
-    const spans = words.map((word) => {
-      const span = element('span', 'word');
-      span.textContent = word.text.trimEnd();
-      if (!group) el.append((group = element('span', 'group')));
-      group.append(span);
-      if (span.textContent !== word.text) {
-        el.append(' ');
-        group = null;
-      }
-      return { el: span, start: word.start, end: word.end, p: 0 };
-    });
-    return { el, start, dots, words: spans };
+const letters = new Intl.Segmenter();
+// a script that joins its letters must stay in one piece
+const JOINED = /[^\p{sc=Latin}\p{sc=Hangul}\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Cyrillic}\p{sc=Greek}\p{sc=Common}\p{sc=Inherited}]/u;
+
+// the emoji's own light and shade in the album color
+function tint(icon) {
+  const context = icon.getContext('2d');
+  const draw = () => context.fillText(icon.dataset.emoji, 128, 140);
+  context.globalCompositeOperation = 'source-over';
+  context.clearRect(0, 0, 256, 256);
+  Object.assign(context, { font: '200px sans-serif', textAlign: 'center', textBaseline: 'middle' });
+  draw();
+  context.globalCompositeOperation = 'color';
+  context.fillStyle = box.style.getPropertyValue('--c1');
+  context.fillRect(0, 0, 256, 256);
+  context.globalCompositeOperation = 'destination-in';
+  draw();
+}
+
+function drawIcon(emoji) {
+  const icon = Object.assign(element('canvas', 'icon'), { width: 256, height: 256 });
+  icon.dataset.emoji = emoji;
+  tint(icon);
+  return icon;
+}
+
+function addRow(index) {
+  const { text } = rows[index];
+  const el = element('p', 'row');
+  el.role = 'img'; // read as one word, not letter by letter
+  el.ariaLabel = text;
+  const word = element('span', 'word');
+  word.dir = 'auto';
+  const parts = JOINED.test(text) ? [text] : Array.from(letters.segment(text), (part) => part.segment);
+  parts.forEach((part, i) => {
+    const letter = element('span', 'letter');
+    letter.textContent = part;
+    // -1 at the first letter, 1 at the last
+    letter.style.setProperty('--u', parts.length > 1 ? (2 * i) / (parts.length - 1) - 1 : 0);
+    word.append(letter);
   });
-  box.replaceChildren(...rows.map((row) => row.el));
-  fit();
+  el.append(word);
+  const emoji = iconFor(text);
+  if (emoji) el.append(drawIcon(emoji));
+  box.append(el);
+  // a long word shrinks to the column, and a short one never outgrows it
+  const fit = Math.min(1, box.clientWidth / el.offsetWidth);
+  const row = { el, fit, height: el.offsetHeight * fit };
+  onScreen.set(index, row);
+  return row;
 }
 
-// long lines shrink once, up front, so that nothing reflows while they move
-function fit() {
-  for (const row of rows) {
-    const { style } = row.el;
-    style.fontSize = '';
-    for (let size = 1; size > 0.4; size -= 0.08) {
-      if (row.el.offsetHeight < 4.5 * parseFloat(getComputedStyle(row.el).lineHeight)) break;
-      style.fontSize = `${size - 0.08}em`;
-    }
-    row.height = row.el.offsetHeight;
-  }
+function clear() {
+  onScreen.clear();
+  box.replaceChildren();
+  current = undefined;
 }
 
-function place(index, jump) {
-  current = index;
-  const base = parseFloat(getComputedStyle(box).fontSize);
-  const height = box.clientHeight;
-  const room = (i) => (rows[i].dots && i !== index ? 0 : rows[i].height * (i === index ? 1 : SHRUNK) + base * 0.28);
-  const own = rows[index]?.height ?? base;
-  // centred a little above the middle of the screen, and never down into the bottom fade
-  const top = Math.min(innerHeight * 0.47 - own / 2, height * 0.87 - own);
-  const tops = new Map();
-  for (let i = Math.max(index, 0), y = top; i <= index + 5 && i < rows.length; i++) {
-    tops.set(i, y);
-    y += room(i);
-  }
-  for (let i = index - 1, y = top; i >= Math.max(index - 5, 0); i--) {
-    y -= room(i);
-    tops.set(i, y);
-  }
+const lens = (d) => 1 / (1 + 1.25 * d * d);
 
-  box.classList.toggle('jump', jump);
-  rows.forEach((row, i) => {
-    const d = i - index;
-    const y = tops.get(i);
-    row.el.classList.toggle('near', y !== undefined);
-    row.el.classList.toggle('now', d === 0);
-    if (y === undefined) return;
-    row.el.style.transform = `translate3d(0, ${y}px, 0) scale(${d ? SHRUNK : 1})`;
-    row.el.style.opacity = row.dots && d ? 0 : (OPACITY[d] ?? 0);
-    if (d) paint(row, d < 0 ? Infinity : -Infinity);
-  });
-  if (jump) {
-    box.offsetHeight; // apply the new places before transitions come back
-    box.classList.remove('jump');
+function place(index, floor, t) {
+  if (calm.matches) t = Infinity; // with reduced motion every word has long landed
+  const camera = cameraAt(rows, index, floor, t);
+  const first = Math.max(floor, Math.floor(camera) - 1); // one row above the centre
+  for (const [i, { el }] of onScreen) {
+    if (i >= first && i <= index) continue;
+    el.remove();
+    onScreen.delete(i);
   }
-}
+  // a new word is there at full size at once: it does not grow in from far away
+  const distance = (i) => Math.min(1, i - camera);
+  const size = (i) => (onScreen.get(i) ?? addRow(i)).height * lens(distance(i));
+  const step = (i) => ((size(i) + size(i + 1)) / 2) * 0.96;
+  // rows are stacked outwards from the one nearest below the camera
+  const anchor = Math.min(Math.max(Math.floor(camera), first), index);
+  const top = anchor < index ? -(camera - anchor) * step(anchor) : (anchor - camera) * size(anchor) * 0.9;
+  const tops = new Map([[anchor, top]]);
+  for (let i = anchor, y = top; i < index; i++) tops.set(i + 1, (y += step(i)));
+  for (let i = anchor - 1, y = top; i >= first; i--) tops.set(i, (y -= step(i)));
 
-function paint(row, t) {
-  for (const word of row.words) {
-    const p = t >= word.end ? 1 : t <= word.start ? 0 : (t - word.start) / (word.end - word.start);
-    if (p === word.p) continue;
-    word.p = p;
-    word.el.style.setProperty('--p', p);
-    word.el.classList.toggle('on', p > 0 && p < 1);
+  for (const [i, y] of tops) {
+    const { el, fit } = onScreen.get(i);
+    const d = distance(i);
+    const { style } = el;
+    style.setProperty('--d', d.toFixed(4));
+    // the box goes out while the next word moves its row to the centre
+    style.setProperty('--box', i === index ? 1 : i === index - 1 ? (1 - glide(t - rows[index].start)).toFixed(3) : 0);
+    // paused right at a word's start, that word is shown in full
+    const shown = state.status === 'playing' ? Math.min(1, (t - rows[i].start) / 0.05) : 1;
+    style.opacity = shown * Math.min(1, Math.max(0, 2 + d));
+    style.transform = `translate(-50%, -50%) translateY(${y}px) perspective(12em) rotateX(${-d * 34}deg) scale(${fit * lens(d)})`;
+    el.classList.toggle('now', i === index);
   }
 }
 
-function swell() {
+function pulse() {
   if (calm.matches || state.status !== 'playing') return;
-  const timing = { duration: 1600, easing: 'ease-in-out' };
   // no end keyframes: both ends follow the current value, so a restart never drops
-  glows.animate([{ opacity: 1, offset: 0.25 }], timing);
-  // `scale` composes with the drift, which owns `transform`
-  for (const light of glows.querySelectorAll('.on i')) light.animate([{ scale: 1.22, offset: 0.25 }], timing);
+  glows.animate([{ opacity: 1, offset: 0.12 }], { duration: 450, easing: 'ease-out' });
 }
 
 function run() {
   cancelAnimationFrame(frame);
   if (!visible || !rows.length) return;
-  const t = positionAt(state, Date.now());
-  let index = lineIndexAt(rows, t);
-  // reads jitter by a few ms: do not bounce back across a line start
-  if (index === current - 1 && rows[current].start - t < 0.25) index = current;
-  if (index !== current) {
-    const jump = current === undefined || Math.abs(index - current) > 2;
-    place(index, jump);
-    if (!jump) swell();
+  // ahead while paused too, so pausing does not change the picture
+  const t = (shownAt = heldAt(shownAt, positionAt(state, Date.now()) + AHEAD));
+  const index = lineIndexAt(rows, t);
+  // a new line wipes the stage
+  const floor = Math.max(floorAt(rows, t), rows[index]?.first ?? 0);
+  stage.classList.toggle('quiet', quietAt(rows, index, t));
+  if (index < floor) clear();
+  else {
+    place(index, floor, t);
+    if (index !== current) pulse();
+    current = index;
   }
-  if (rows[index]) paint(rows[index], t);
   if (state.status === 'playing') frame = requestAnimationFrame(run);
 }
 
 addEventListener('resize', () => {
-  if (!rows.length) return;
-  fit();
-  if (current !== undefined) place(current, true);
+  clear();
+  run();
 });
 
 // album colors: the hidden glow layer takes them and the two layers cross-fade
@@ -186,13 +199,17 @@ function setColors(colors) {
   const next = glows.querySelector('.glow:not(.on)');
   colors.forEach((color, i) => next.style.setProperty(`--c${i + 1}`, color));
   for (const layer of glows.children) layer.classList.toggle('on', layer === next);
+  box.style.setProperty('--c1', colors[0]); // the words and icons
+  for (const icon of box.querySelectorAll('.icon')) tint(icon);
 }
 setColors(MATCHA);
 art.addEventListener('error', () => setColors(MATCHA));
 art.addEventListener('load', () => {
   const context = Object.assign(document.createElement('canvas'), { width: 32, height: 32 }).getContext('2d');
   context.drawImage(art, 0, 0, 32, 32);
-  setColors(pickColors(context.getImageData(0, 0, 32, 32).data));
+  const { data } = context.getImageData(0, 0, 32, 32);
+  art.classList.toggle('dark', hasDarkEdge(data, 32));
+  setColors(pickColors(data));
 });
 
 let wanted = false; // a screen wake lock

@@ -108,144 +108,122 @@ h1 {
 #bar:focus-visible { outline-offset: -3px; }
 #bar-label { flex: none; color: var(--matcha); }
 
+/* the word column: only words already sung, stacked under a lens */
 #lyrics {
   position: absolute;
-  inset: 0 0 10rem;
-  overflow: hidden;
-  font-size: min(6.4vw, 11.4vh);
-  /* the column is gone before it reaches the footer */
-  mask-image: linear-gradient(transparent, #000 16%, #000 88%, transparent);
-}
-.line {
-  position: absolute;
-  top: 0;
-  left: 5vw;
-  width: 86vw;
-  transform-origin: 0 0;
-  font-weight: 800;
-  letter-spacing: -.045em;
-  line-height: 1.14;
-  text-wrap: balance;
-  word-break: keep-all;
-  overflow-wrap: anywhere;
-  visibility: hidden;
-  opacity: 0;
-  /* a slight overshoot makes the column feel sprung */
-  transition: transform .8s cubic-bezier(.3, 1.28, .42, 1), opacity .8s ease;
-}
-.line.near { visibility: visible; }
-.jump .line { transition: none; }
-.group, .word { display: inline-block; max-width: 100%; }
-/* one fixed gradient per word, slid by --p; the padding keeps tight glyphs inside the painted box */
-.word {
-  max-width: calc(100% + .16em);
-  margin: -.08em;
-  padding: .08em;
-  color: transparent;
-  background: linear-gradient(90deg, #fff 45.45%, rgb(255 255 255 / .3) 54.55%) no-repeat;
-  background-size: 220% 100%;
-  background-position: calc((1 - var(--p, 0)) * 100%) 0;
-  background-clip: text;
-  transition: transform .45s cubic-bezier(.3, 1.3, .5, 1);
-}
-.word.on { transform: translateY(-.05em); }
-.dots .group { margin-right: .06em; }
-.dots .word { font-size: .5em; }
-.dots .word.on { transform: scale(1.25); }
-
-/* light on the four edges; the centre stays pure black */
-#glows {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-  opacity: .8;
+  inset: 0 6vw 0 43vw;
+  z-index: 1; /* over the cover while it steps aside */
+  pointer-events: none; /* the controls are underneath */
+  font-size: min(15vw, 27vh);
   transition: opacity .8s;
 }
-.glow { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: opacity 2.5s, visibility 0s 2.5s; }
-.glow.on { opacity: 1; visibility: visible; transition: opacity 2.5s; }
-/* a thin rim joins the four lights along the edges */
-.glow::after {
+.row {
+  position: absolute;
+  left: 50%;
+  top: 48%;
+  display: flex;
+  align-items: center;
+  gap: .16em;
+  width: max-content;
+  line-height: 1.02;
+  font-weight: 800;
+  letter-spacing: -.035em;
+  color: color-mix(in srgb, var(--c1) 42%, #fff);
+  will-change: transform;
+}
+.now { color: #fff; }
+.word { position: relative; display: block; white-space: pre; padding: 0 .06em; }
+.word::before {
   content: '';
   position: absolute;
-  inset: 0;
-  opacity: .75;
-  box-shadow:
-    inset 2.2vmin 0 5vmin -2vmin var(--c1),
-    inset -2.2vmin 0 5vmin -2vmin var(--c2),
-    inset 0 2.2vmin 5vmin -2vmin var(--c3),
-    inset 0 -1.4vmin 4vmin -1.5vmin var(--c1);
+  inset: .06em 0 0;
+  /* the lightness cap keeps white text at 3:1 or better on every album color */
+  background: oklch(from color-mix(in srgb, var(--c1) 74%, #000) min(l, .6) c h);
+  opacity: var(--box);
 }
-.glow i {
+/* each letter leans and bows with its distance from the lens centre */
+.letter {
+  position: relative;
+  display: inline-block;
+  transform:
+    translateY(calc(var(--u) * var(--u) * var(--d) * -.1em))
+    rotate(calc(var(--u) * var(--d) * 9deg))
+    scale(calc(1.06 - var(--u) * var(--u) * .12));
+}
+.icon { width: .62em; height: .62em; }
+.quiet #lyrics { opacity: 0; }
+
+/* a neon line that runs around the edge of the screen; the rest stays pure black */
+#glows { position: absolute; inset: 0; pointer-events: none; opacity: .8; transition: opacity .8s; }
+.glow { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: opacity 2.5s, visibility 0s 2.5s; }
+.glow.on { opacity: 1; visibility: visible; transition: opacity 2.5s; }
+.glow i { position: absolute; inset: 0; overflow: hidden; border-radius: 2.4vmin; }
+.glow i::before {
+  content: '';
   position: absolute;
-  background: radial-gradient(closest-side, var(--c), color-mix(in srgb, var(--c) 38%, transparent) 45%, transparent);
-  animation: drift-y 17s ease-in-out infinite alternate;
+  inset: calc(50% - 60vmax);
+  background: conic-gradient(transparent 4%, var(--c1) 16%, var(--c1) 34%, transparent 47%, transparent 53%, var(--c2) 66%, var(--c1) 84%, transparent 96%);
+  animation: spin 16s linear infinite;
 }
-.glow i:nth-child(1) { --c: var(--c1); left: -11vw; top: -15vh; width: 22vw; height: 100vh; }
-.glow i:nth-child(2) { --c: var(--c2); right: -11vw; top: 15vh; width: 22vw; height: 100vh; animation-duration: 13s; animation-direction: alternate-reverse; }
-.glow i:nth-child(3) { --c: var(--c3); top: -17vh; left: 15vw; width: 90vw; height: 32vh; animation-name: drift-x; animation-duration: 19s; }
-.glow i:nth-child(4) { --c: var(--c1); bottom: -19vh; left: -10vw; width: 90vw; height: 32vh; animation-name: drift-x; animation-duration: 15s; animation-direction: alternate-reverse; }
-@keyframes drift-x {
-  from { transform: translateX(-20vw) scale(.85); opacity: .7; }
-  to { transform: translateX(15vw) scale(1.1); opacity: 1; }
+/* the line */
+.glow i:nth-child(1) {
+  padding: .5vmin;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  filter: brightness(1.5);
 }
-@keyframes drift-y {
-  from { transform: translateY(-14vh) scale(.9); opacity: 1; }
-  to { transform: translateY(20vh) scale(1.12); opacity: .65; }
+/* its light on the glass: a tight one, and a wide one turning the other way */
+.glow i:nth-child(n + 2) {
+  --reach: 7vmin;
+  --fade: rgb(0 0 0 / .9), rgb(0 0 0 / .32) calc(var(--reach) * .22), rgb(0 0 0 / .08) calc(var(--reach) * .6), transparent var(--reach);
+  mask: linear-gradient(to right, var(--fade)), linear-gradient(to left, var(--fade)), linear-gradient(var(--fade)), linear-gradient(to top, var(--fade));
 }
-#stage[inert] .glow i, [data-status="paused"] .glow i { animation-play-state: paused; }
+.glow i:nth-child(3) { --reach: 17vmin; opacity: .4; }
+.glow i:nth-child(3)::before { animation-duration: 23s; animation-direction: reverse; }
+@keyframes spin { to { transform: rotate(1turn); } }
+#stage[inert] .glow i::before, [data-status="paused"] .glow i::before { animation-play-state: paused; }
 [data-status="paused"] #glows { opacity: .3; }
 
-#stage footer {
+/* the cover fills the stage while nobody sings, and steps aside for the words */
+.nowplaying {
   position: absolute;
-  inset: auto 0 0;
+  inset: 0 0 5rem; /* the controls sit below */
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 2rem;
-  padding: 2.5rem 5vw;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  transform: translateX(-27vw) scale(.62);
+  transition: transform 1.4s cubic-bezier(.6, 0, .15, 1);
 }
-.nowplaying { display: flex; align-items: center; gap: 1.25rem; min-width: 0; }
-.nowplaying > div { min-width: 0; }
-#art { flex: none; width: 5rem; height: 5rem; object-fit: cover; border-radius: .5rem; }
+.quiet .nowplaying { transform: none; }
+.nowplaying > div { max-width: 64vw; margin-top: 4vh; }
+#art {
+  width: min(70vh, 60vw);
+  height: min(70vh, 60vw);
+  object-fit: cover;
+  border-radius: 1.6vh;
+  animation: breathe 14s ease-in-out infinite alternate;
+}
+/* a cover with dark edges melts into the black */
+#art.dark {
+  --edge: transparent, #000 12%, #000 88%, transparent;
+  mask: linear-gradient(var(--edge)) intersect, linear-gradient(90deg, var(--edge));
+}
 #art[src][hidden] { display: block !important; visibility: hidden; } /* holds its place while loading */
-#title { font-size: 1.5rem; font-weight: 800; letter-spacing: -.02em; }
-#artist { font-size: 1.125rem; color: var(--soft); }
-nav { position: relative; display: flex; flex: none; gap: 1.5rem; transition: opacity .6s; }
+@keyframes breathe { to { transform: scale(1.05); } }
+#stage[inert] #art, [data-status="paused"] #art { animation-play-state: paused; }
+#title { font-size: max(3.6vh, 2rem); font-weight: 800; letter-spacing: -.03em; }
+#artist { margin-top: .3em; font-size: max(2.3vh, 1.45rem); font-weight: 600; color: var(--soft); }
+
+nav { position: absolute; right: 4vw; bottom: 2.5rem; display: flex; gap: 1.5rem; transition: opacity .6s; }
 nav button { padding: .5rem 0; font-size: 1rem; font-weight: 700; color: var(--soft); }
 nav button:is(:hover, :focus-visible) { color: #fff; }
 #playpause { min-width: 4.5em; }
 #stage.idle, #stage.idle * { cursor: none; }
 #stage.idle nav:not(:has(:focus-visible)) { opacity: 0; }
-
-/* no synced lyrics: the artwork and title take the whole stage */
-.titled #lyrics { display: none; }
-#stage.titled footer { top: 0; justify-content: flex-end; }
-.titled .nowplaying {
-  position: absolute;
-  inset: 0;
-  justify-content: center;
-  gap: 4vw;
-  padding: 0 7vw;
-  animation: appear 1.2s ease;
-}
-.titled #art { width: min(32vw, 57vh); height: min(32vw, 57vh); border-radius: 1.6vh; }
-.titled .nowplaying > div { max-width: 48vw; }
-.titled #title {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
-  white-space: normal;
-  word-break: keep-all;
-  overflow-wrap: anywhere;
-  font-size: min(6.4vw, 11.4vh);
-  letter-spacing: -.045em;
-  line-height: 1.08;
-}
-.titled #artist { margin-top: .5em; font-size: min(2.4vw, 4.3vh); font-weight: 600; }
-@keyframes appear { from { opacity: 0; transform: translateY(2vh); } }
-[data-status="paused"] :is(#lyrics, .nowplaying) { opacity: .4; }
-#lyrics, .nowplaying { transition: opacity .4s; }
+.nowplaying > img { transition: opacity .4s; }
+[data-status="paused"] #art { opacity: .4; }
+[data-status="paused"] :not(.quiet) > #lyrics { opacity: .65; }
 
 #offline {
   position: fixed;
@@ -262,8 +240,6 @@ nav button:is(:hover, :focus-visible) { color: #fff; }
 @media (prefers-reduced-motion: reduce) {
   /* ids, to outrank the two scale rules above */
   #dashboard[inert], #stage[inert] { transform: none; filter: none; }
-  .line { transition: opacity .4s; }
-  .word { transition: none; }
-  .word.on, .dots .word.on { transform: none; }
-  #glows i, .titled .nowplaying { animation: none; }
+  .glow i::before, #art { animation: none; }
+  .nowplaying { transition: none; }
 }

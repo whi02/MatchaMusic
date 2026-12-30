@@ -1,4 +1,5 @@
 const HOME = ['stopped', 'closed', 'denied'];
+const clamp = (value, low, high) => Math.min(Math.max(value, low), high);
 
 export function nextView(view, prev, next) {
   if (HOME.includes(next.status)) return 'dashboard';
@@ -18,15 +19,156 @@ export function lineIndexAt(lines, t) {
   return lines.findLastIndex((line) => line.start <= t);
 }
 
-// an interlude is a line of three dots, so it scrolls and fills like any other line
-export function withBreaks(lines) {
-  return lines.flatMap((line, i) => {
-    const from = i ? lines[i - 1].end : 0;
-    if (line.start - from <= 5) return [line];
-    const third = (line.start - from) / 3;
-    const words = [0, 1, 2].map((k) => ({ text: '● ', start: from + k * third, end: from + (k + 1) * third }));
-    return [{ start: from, end: line.start, words, dots: true }, line];
-  });
+const FAST = 0.12; // seconds: a word that starts this soon after a row shares it
+const LONG = 10; // graphemes: a longer word is cut into chunks of about CHUNK
+const CHUNK = 5;
+const graphemes = new Intl.Segmenter();
+const boundaries = new Intl.Segmenter(undefined, { granularity: 'word' });
+const lengthOf = (text) => [...graphemes.segment(text)].length;
+
+// timed parts with no space between them are one word; a mark says when the text up to `to` is sung
+function wordsOf(line) {
+  const words = [];
+  let word;
+  for (const { text, start, end } of line.words) {
+    const part = text.trim();
+    if (part) {
+      if (!word) words.push((word = { text: '', marks: [] }));
+      word.text += part;
+      word.marks.push({ start, end, to: word.text.length });
+    }
+    if (!part || text !== text.trimEnd()) word = undefined;
+  }
+  return words;
+}
+
+// a piece of a row: its text, from the first start of its marks to their last end
+const timed = (text, marks) => ({ text, start: marks[0].start, end: marks.at(-1).end });
+
+// the characters from a to b of a word, each mark sharing its time by length
+function slice(word, a, b) {
+  const text = word.text.slice(a, b).trimEnd();
+  const marks = [];
+  let from = 0;
+  for (const { start, end, to } of word.marks) {
+    const low = Math.max(from, a);
+    const high = Math.min(to, a + text.length);
+    const at = (i) => start + ((end - start) * (i - from)) / (to - from);
+    if (low < high) marks.push({ start: at(low), end: at(high) });
+    from = to;
+  }
+  return timed(text, marks);
+}
+
+// Japanese and Chinese have no spaces, so a long word is cut where the dictionary says words end
+// a lone hiragana is a particle or a verb ending and stays with what it follows
+const ENDING = /^\p{sc=Hiragana}$/u;
+function cut(word) {
+  if (lengthOf(word.text) <= LONG) return [timed(word.text, word.marks)];
+  const cuts = [0];
+  let size = 0;
+  for (const { segment, index, isWordLike } of boundaries.segment(word.text)) {
+    const length = lengthOf(segment);
+    if (isWordLike && !ENDING.test(segment) && size && size + length > CHUNK) {
+      cuts.push(index);
+      size = 0;
+    }
+    size += length;
+  }
+  return cuts.map((from, i) => slice(word, from, cuts[i + 1]));
+}
+
+function extend(row, gap, { text, end }) {
+  row.text += gap + text;
+  row.end = end;
+}
+
+// one row per sung word; first is the row its line starts with
+export function toRows(lines) {
+  const rows = [];
+  for (const line of lines) {
+    const first = rows.length;
+    let row;
+    for (const word of wordsOf(line)) {
+      cut(word).forEach((piece, i) => {
+        const { text, start } = piece;
+        const silent = !/[\p{L}\p{N}]/u.test(text); // a dash or dots only ever follow a word of their line
+        const quick = !i && row && start - row.start < FAST && row.text.length + text.length < 12;
+        if (row && (silent || quick)) extend(row, i ? '' : ' ', piece);
+        else if (!silent) rows.push((row = { ...piece, first }));
+      });
+    }
+  }
+  return rows;
+}
+
+// 0 to 1 as the stack moves: 0.17 s, no bounce
+export function glide(t) {
+  const p = Math.min(1, Math.max(0, t / 0.17));
+  return p * p * (3 - 2 * p);
+}
+
+// the row at the lens centre: the one before the word being sung, so that word lands just under it
+// first is the oldest row on stage: alone it takes the centre, and the next word does not move it
+export function cameraAt(rows, index, first, t) {
+  let camera = Math.max(first, index - 1);
+  for (let i = index; i > first + 1 && t - rows[i].start < 0.2; i--) camera -= 1 - glide(t - rows[i].start);
+  return camera;
+}
+
+const BREAK = 5; // seconds without singing
+const LEAD = 1.2; // a break is over this long before the next word: the cover takes 1.4 s to step aside
+
+// nobody sings for a while: before the first row, between rows, after the last
+export function quietAt(rows, index, t) {
+  const from = rows[index]?.end ?? 0;
+  const to = rows[index + 1]?.start ?? Infinity;
+  return to - from > BREAK && t >= from + (index < 0 ? 0 : 1.2) && t < to - LEAD;
+}
+
+// the first row that may be on stage: the rows before a break are gone once it is over
+export function floorAt(rows, t) {
+  return Math.max(0, rows.findLastIndex((row, i) => row.start - (rows[i - 1]?.end ?? 0) > BREAK && t >= row.start - LEAD));
+}
+
+// position reads jitter: time shown only goes back for a real seek
+export const heldAt = (shown, t) => (t < shown && shown - t <= 0.25 ? shown : t);
+
+const ICONS = Object.entries({
+  '❤️': 'love heart lover 사랑 사랑하- 사랑해- 사랑한- 사랑할- 사랑했- 마음 심장', '💔': 'broken heartbreak 이별 이별하- 이별해- 헤어져- 헤어지- 헤어진- 헤어질- 헤어졌-', '🔥': 'fire burn flame hot 불꽃 불타- 뜨거-',
+  '🌙': 'moon night tonight midnight 달빛 밤 오늘밤 새벽', '☀️': 'sun sunny sunshine sunlight morning sunrise dawn 태양 햇살 햇빛 아침',
+  '⭐': 'star stars 별 별빛', '✨': 'shine magic glow 빛 반짝- 빛나-', '💡': 'light lights bright 불빛', '🌧️': 'rain raining rainy 비 비가 비를 비는 비와 빗물 빗소리',
+  '💧': 'tear tears cry crying 눈물 울어-', '🌊': 'sea ocean wave waves water 바다 파도 물결', '❄️': 'snow cold ice winter 눈꽃 겨울 차가운- 차가워- 차갑-',
+  '🌸': 'flower flowers bloom spring 꽃 꽃잎 봄 봄날', '🌹': 'rose roses 장미', '🍂': 'autumn leaves 가을 낙엽', '🌈': 'rainbow 무지개',
+  '☁️': 'cloud clouds sky 하늘 구름', '💨': 'wind breeze breath breathe 바람 숨', '🌍': 'world earth 세상 세계', '🌱': 'grow green seed 초록 새싹',
+  '⏳': 'wait waiting 기다려- 기다리- 기다린- 기다릴- 기다렸-', '🕒': 'time hour minute minutes clock 시간 순간', '👀': 'eyes eye see look watch 눈빛 바라봐- 바라보- 바라본- 바라볼- 바라봤- 보여-', '👂': 'hear listen 들려-',
+  '👋': 'hello bye goodbye 안녕 안녕하-', '🤝': 'hand hands hold together 손 손잡고- 손잡아- 손잡은- 함께 함께하- 함께해-', '💋': 'kiss kisses lips 입술 키스', '😊': 'smile happy 미소 웃어- 행복 행복하- 행복한- 행복해- 행복할-',
+  '💤': 'sleep asleep 잠 잠들-', '💭': 'dream dreams dreaming think mind 꿈 생각 생각하- 생각해- 생각나- 생각난- 기억 기억하- 기억해- 기억나- 기억난-', '🎵': 'song music melody sing singing 노래 노래하- 노래해- 음악 멜로디',
+  '💃': 'dance dancing 춤 춤춰- 춤추-', '📞': 'phone call calling 전화', '💌': 'letter message 편지', '🏠': 'home house 집', '🚪': 'door 문', '🪟': 'window 창밖 창문 창가',
+  '🚗': 'car drive driving ride 운전', '✈️': 'fly flying plane 날아- 비행', '🏃': 'run running 달려- 뛰어 뛰어가- 뛰어와-',
+  '💰': 'money cash rich 돈', '👑': 'king queen crown 왕', '💎': 'diamond diamonds gold 다이아', '🌿': 'perfume scent 향기', '☕': 'coffee tea kettle cup 커피 온기', '🍷': 'wine drink drunk 술',
+  '⚡': 'lightning electric power 번개', '💣': 'bomb boom 폭탄', '🎭': 'mask lie lies 거짓말', '🔑': 'key 열쇠', '👻': 'ghost 유령', '😈': 'devil hell 악마', '👼': 'angel heaven 천사 천국', '🔄': 'karma',
+}).flatMap(([icon, words]) => words.split(' ').map((word) => [word, icon]));
+// a trailing - marks a verb or adjective stem, which takes any ending; a noun takes only a particle
+const EXACT = new Map(ICONS.filter(([word]) => !word.endsWith('-')));
+const STEMS = ICONS.filter(([word]) => word.endsWith('-')).map(([word, icon]) => [word.slice(0, -1), icon]);
+// no 로 or 만: 별로 and 비만 are other words
+const PARTICLE = /(이|가|을|를|은|는|에|의|도|과|와|으로|에서|처럼|속에|마다|까지)$/;
+// after one syllable the others make other words: 별도, 문의, 문과, 잠가, 집는
+const AFTER_ONE = /^(이|은|을|에|에서|처럼|속에|마다|까지)$/;
+
+function nounIcon(word) {
+  const noun = word.replace(PARTICLE, '');
+  if (noun.length === 1 && (!AFTER_ONE.test(word.slice(1)) || word === '숨은')) return;
+  return EXACT.get(noun);
+}
+
+export function iconFor(text) {
+  for (const word of text.toLowerCase().split(' ')) {
+    const bare = word.replace(/[^\p{L}\p{N}]/gu, '');
+    const icon = EXACT.get(bare) ?? nounIcon(bare) ?? STEMS.find(([stem]) => bare.startsWith(stem))?.[1];
+    if (icon) return icon;
+  }
 }
 
 function toHsl(r, g, b) {
@@ -41,7 +183,15 @@ function toHsl(r, g, b) {
 }
 
 const css = (h, s, l) => `hsl(${Math.round(h) % 360} ${Math.round(s * 100)}% ${Math.round(l * 100)}%)`;
-const clamp = (value, low, high) => Math.min(Math.max(value, low), high);
+
+// a cover whose outer pixels are close to black can fade into the stage
+export function hasDarkEdge(rgba, size) {
+  let sum = 0;
+  for (let i = 0; i < size; i++) {
+    for (const p of [i, (size - 1) * size + i, i * size, i * size + size - 1]) sum += Math.max(...rgba.subarray(p * 4, p * 4 + 3));
+  }
+  return sum / (size * 4) < 40;
+}
 
 export function pickColors(rgba) {
   const bins = Array.from({ length: 12 }, () => ({ weight: 0, r: 0, g: 0, b: 0 }));
