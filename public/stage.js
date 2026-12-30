@@ -1,4 +1,5 @@
 import { cameraAt, floorAt, glide, hasDarkEdge, heldAt, iconFor, lineIndexAt, offsetHint, offsetKey, paceAt, parseOffset, pickColors, positionAt, quietAt, roundnessOf, toRows } from './logic.js';
+import { buildLook, look } from './look.js';
 
 const $ = (id) => document.getElementById(id);
 const stage = $('stage');
@@ -85,6 +86,7 @@ async function load() {
   if (body?.lines?.length) {
     rows = toRows(body.lines);
     box.style.setProperty('--round', roundnessOf(rows, track.genre).toFixed(2));
+    refreshLook();
     return run();
   }
   // the next read looks again, and only while the stage is visible
@@ -106,7 +108,7 @@ function tint(icon) {
   Object.assign(context, { font: '200px sans-serif', textAlign: 'center', textBaseline: 'middle' });
   draw();
   context.globalCompositeOperation = 'color';
-  context.fillStyle = box.style.getPropertyValue('--c1');
+  context.fillStyle = look.past ?? box.style.getPropertyValue('--c1');
   context.fillRect(0, 0, 256, 256);
   context.globalCompositeOperation = 'destination-in';
   draw();
@@ -241,8 +243,8 @@ function paceLight() {
   const pace = rows.length && !calm.matches ? paceAt(rows, shownAt) : undefined;
   // below 1, so that the pulse on each word still shows
   if (pace === undefined) glows.style.removeProperty('--glow');
-  else glows.style.setProperty('--glow', (0.5 + 0.4 * pace).toFixed(2));
-  const rate = pace === undefined ? 1 : 0.5 + 1.5 * pace;
+  else glows.style.setProperty('--glow', (0.7 + 0.25 * pace).toFixed(2));
+  const rate = (pace === undefined ? 1 : 0.5 + 1.5 * pace) * ((look.speed ?? 100) / 100);
   for (const animation of glows.getAnimations({ subtree: true })) {
     // unlike a new duration, this keeps the light where it is
     if (animation.animationName === 'spin') animation.updatePlaybackRate(rate);
@@ -250,8 +252,20 @@ function paceLight() {
 }
 setInterval(paceLight, 1000);
 
+let painted; // the album colors in use
+const refreshLook = buildLook(
+  () => {
+    const [c1, c2] = painted?.split(',') ?? MATCHA;
+    return { light1: c1, light2: c2, now: '#ffffff', past: c1, plate: c1, corner: 100 * box.style.getPropertyValue('--round') };
+  },
+  () => {
+    clear(); // the sizes and icons are made with the row
+    run();
+    paceLight();
+  },
+);
+
 // album colors: the hidden glow layer takes them and the two layers cross-fade
-let painted;
 function setColors(colors) {
   if (painted === colors.join()) return;
   painted = colors.join();
@@ -260,6 +274,7 @@ function setColors(colors) {
   for (const layer of glows.children) layer.classList.toggle('on', layer === next);
   box.style.setProperty('--c1', colors[0]); // the words and icons
   for (const icon of box.querySelectorAll('.icon')) tint(icon);
+  refreshLook();
 }
 setColors(MATCHA);
 art.addEventListener('error', () => setColors(MATCHA));
@@ -293,6 +308,6 @@ let idle;
 function wake() {
   stage.classList.remove('idle');
   clearTimeout(idle);
-  if (visible) idle = setTimeout(() => stage.classList.add('idle'), 3000);
+  if (visible) idle = setTimeout(() => stage.classList.toggle('idle', $('look').hidden), 3000);
 }
 for (const type of ['pointermove', 'pointerdown', 'keydown']) document.addEventListener(type, wake);

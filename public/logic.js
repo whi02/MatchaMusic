@@ -290,3 +290,33 @@ export function roundnessOf(rows, genre = '') {
   // most songs are sung at 2 to 3.8 a second, half of them under 2.7
   return (1 - clamp((sung / seconds - 1.8) / 1.4 + nudge, 0, 1)) ** 2;
 }
+
+// everything the user can change on the stage; without a unit it is a color
+export const LOOK = [
+  { group: '테두리 빛', key: 'light', label: '밝기', unit: '%', min: 0, max: 100, usual: 100 },
+  { key: 'reach', label: '번짐', unit: '%', min: 0, max: 200, usual: 100 },
+  { key: 'line', label: '선 굵기', unit: '%', min: 0, max: 400, usual: 100 },
+  { key: 'speed', label: '속도', unit: '%', min: 0, max: 300, usual: 100 },
+  { key: 'light1', label: '색 1' },
+  { key: 'light2', label: '색 2' },
+  { group: '가사', key: 'now', label: '부르는 단어 색' },
+  { key: 'past', label: '지나간 단어 색' },
+  { key: 'words', label: '글자 불투명도', unit: '%', min: 10, max: 100, usual: 100 },
+  { key: 'size', label: '글자 크기', unit: '%', min: 50, max: 120, usual: 100 },
+  { group: '가사 상자', key: 'plate', label: '상자 색' },
+  { key: 'plates', label: '상자 불투명도', unit: '%', min: 0, max: 100, usual: 100 },
+  { key: 'corner', label: '모서리 곡률', unit: '%', min: 0, max: 100, usual: 0 },
+];
+
+// the saved look, without anything unknown or out of range
+export function parseLook(stored) {
+  let saved;
+  try {
+    saved = JSON.parse(stored) ?? {};
+  } catch {
+    return {};
+  }
+  const good = ({ key, unit, min, max }) =>
+    unit ? Number.isFinite(saved[key]) && saved[key] >= min && saved[key] <= max : /^#[0-9a-f]{6}$/.test(saved[key]);
+  return Object.fromEntries(LOOK.filter(good).map(({ key }) => [key, saved[key]]));
+}

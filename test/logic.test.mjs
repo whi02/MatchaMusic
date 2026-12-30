@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { apartAt, cameraAt, floorAt, glide, hasDarkEdge, heldAt, iconFor, lineIndexAt, nextBrightness, nextView, offsetHint, offsetKey, paceAt, parseBrightness, parseOffset, pickColors, positionAt, quietAt, roundnessOf, toRows } from '../public/logic.js';
+import { apartAt, cameraAt, floorAt, glide, hasDarkEdge, heldAt, iconFor, lineIndexAt, nextBrightness, nextView, offsetHint, offsetKey, paceAt, parseBrightness, parseLook, parseOffset, pickColors, positionAt, quietAt, roundnessOf, toRows } from '../public/logic.js';
 
 const state = (status, id = 'A', more = {}) => ({
   status,
@@ -385,4 +385,10 @@ test('roundnessOf: the genre pulls it either way, in English or Korean', () => {
 test('roundnessOf: rests do not count as slow singing', () => {
   const rested = sungAt(5).map((row, i) => (i < 10 ? row : { ...row, start: row.start + 60, end: row.end + 60 }));
   assert.ok(roundnessOf(rested) < 0.02);
+});
+
+test('parseLook: keeps only known settings with values in range', () => {
+  assert.deepEqual(parseLook('{"light":40,"light1":"#ff00aa","corner":0}'), { light: 40, light1: '#ff00aa', corner: 0 });
+  assert.deepEqual(parseLook('{"light":140,"speed":"fast","size":null,"now":"red","plate":"#fff;x","other":1}'), {});
+  for (const broken of [null, '', 'null', '{', '[]', '5', '"x"']) assert.deepEqual(parseLook(broken), {}, broken);
 });

@@ -137,7 +137,8 @@ svg {
   inset: 0 6vw 0 43vw;
   z-index: 1; /* over the cover while it steps aside */
   pointer-events: none; /* the controls are underneath */
-  font-size: min(15vw, 27vh);
+  font-size: calc(min(15vw, 27vh) * var(--look-size, 1));
+  opacity: var(--look-words, 1);
   transition: opacity .8s;
 }
 .row {
@@ -151,19 +152,19 @@ svg {
   line-height: 1.02;
   font-weight: 700;
   letter-spacing: -.03em;
-  color: color-mix(in srgb, var(--c1) 42%, #fff);
+  color: var(--look-past, color-mix(in srgb, var(--c1) 42%, #fff));
   will-change: transform;
 }
-.now { color: #fff; }
+.now { color: var(--look-now, #fff); }
 .word { position: relative; display: block; white-space: pre; padding: 0 .06em; }
 .word::before {
   content: '';
   position: absolute;
   inset: .06em 0 0;
-  border-radius: calc(var(--round, 0) * .5em); /* set for each song */
+  border-radius: calc(var(--look-corner, var(--round, 0)) * .5em); /* --round is set for each song */
   /* the lightness cap keeps white text at 3:1 or better on every album color */
-  background: oklch(from color-mix(in srgb, var(--c1) 74%, #000) min(l, .6) c h);
-  opacity: var(--box);
+  background: var(--look-plate, oklch(from color-mix(in srgb, var(--c1) 74%, #000) min(l, .6) c h));
+  opacity: calc(var(--box) * var(--look-plates, 1));
 }
 /* each letter leans and bows with its distance from the lens centre */
 .letter {
@@ -177,31 +178,31 @@ svg {
 .icon { width: .62em; height: .62em; }
 .quiet #lyrics { opacity: 0; }
 
-/* a neon line that runs around the edge of the screen; the rest stays pure black */
-#glows { position: absolute; inset: 0; pointer-events: none; opacity: var(--glow, .8); transition: opacity .8s; }
+/* a neon line that runs around the edge of the screen; the middle stays dark */
+#glows { position: absolute; inset: 0; pointer-events: none; opacity: var(--glow, .9); transition: opacity .8s; }
 .glow { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: opacity 2.5s, visibility 0s 2.5s; }
-.glow.on { opacity: 1; visibility: visible; transition: opacity 2.5s; }
-.glow i { position: absolute; inset: 0; overflow: hidden; border-radius: 2.4vmin; }
+.glow.on { opacity: var(--look-light, 1); visibility: visible; transition: opacity 2.5s; }
+.glow i { --a: var(--look-light1, var(--c1)); --b: var(--look-light2, var(--c2)); --low: color-mix(in srgb, var(--a) 30%, transparent); position: absolute; inset: 0; overflow: hidden; border-radius: 2.4vmin; }
 .glow i::before {
   content: '';
   position: absolute;
   inset: calc(50% - 60vmax);
-  background: conic-gradient(transparent 4%, var(--c1) 16%, var(--c1) 34%, transparent 47%, transparent 53%, var(--c2) 66%, var(--c1) 84%, transparent 96%);
+  background: conic-gradient(var(--low) 2%, var(--a) 14%, var(--a) 36%, var(--low) 48%, var(--low) 52%, var(--b) 64%, var(--a) 86%, var(--low) 98%);
   animation: spin 16s steps(480) infinite; /* 30 a second look the same as 60 and cost half */
 }
 /* the line */
 .glow i:nth-child(1) {
-  padding: .5vmin;
+  padding: calc(.9vmin * var(--look-line, 1));
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   filter: brightness(1.5);
 }
 /* its light on the glass: a tight one, and a wide one turning the other way */
 .glow i:nth-child(n + 2) {
-  --reach: 7vmin;
+  --reach: calc(20vmin * var(--look-reach, 1));
   --fade: rgb(0 0 0 / .9), rgb(0 0 0 / .32) calc(var(--reach) * .22), rgb(0 0 0 / .08) calc(var(--reach) * .6), transparent var(--reach);
   mask: linear-gradient(to right, var(--fade)), linear-gradient(to left, var(--fade)), linear-gradient(var(--fade)), linear-gradient(to top, var(--fade));
 }
-.glow i:nth-child(3) { --reach: 17vmin; opacity: .4; }
+.glow i:nth-child(3) { --reach: calc(55vmin * var(--look-reach, 1)); }
 .glow i:nth-child(3)::before { animation-duration: 23s; animation-timing-function: steps(690); animation-direction: reverse; }
 @keyframes spin { to { transform: rotate(1turn); } }
 #stage[inert] .glow i::before, [data-status="paused"] .glow i::before { animation-play-state: paused; }
@@ -257,6 +258,28 @@ nav {
 nav button { display: grid; place-items: center; width: 3.25rem; height: 3.25rem; border-radius: 50%; transition: background .2s, scale .2s; }
 nav button:is(:hover, :focus-visible) { background: rgb(255 255 255 / .14); }
 nav button:active { scale: .92; }
+#look {
+  position: absolute;
+  z-index: 1;
+  left: 1.5rem;
+  top: 1.5rem;
+  width: 22rem;
+  max-height: calc(100% - 8rem); /* clear of the controls */
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / .3) transparent;
+  padding: 1.25rem;
+  border-radius: 1.5rem;
+}
+#look h3 { margin: 1.1rem 0 .4rem; font-size: .9375rem; font-weight: 600; color: var(--soft); }
+#look h3:first-child { margin-top: 0; }
+.setting { display: grid; grid-template-columns: 6.5rem 1fr 2.75rem auto; align-items: center; gap: .6rem; min-height: 2.25rem; font-size: .9375rem; }
+.setting input { width: 100%; accent-color: var(--matcha); }
+.setting [type="color"] { width: 2.5rem; height: 1.6rem; border: 0; background: none; cursor: pointer; }
+.setting output { font-size: .8125rem; text-align: right; font-variant-numeric: tabular-nums; }
+#look button { padding: .3rem .7rem; border-radius: 99rem; background: rgb(255 255 255 / .14); font-size: .8125rem; font-weight: 600; }
+#look button:disabled { background: none; color: var(--soft); cursor: default; }
+#look .reset { width: 100%; margin-top: 1.1rem; padding: .7rem; font-size: .9375rem; }
 #playpause svg { width: 2.1rem; height: 2.1rem; }
 [data-status="playing"] .i-play, body:not([data-status="playing"]) .i-pause { display: none; }
 :root:fullscreen nav .i-expand, :root:not(:fullscreen) .i-shrink { display: none; }
@@ -264,7 +287,7 @@ nav button:active { scale: .92; }
 #stage.idle nav:not(:has(:focus-visible)) { opacity: 0; }
 .nowplaying > img { transition: opacity .4s; }
 [data-status="paused"] #art { opacity: .4; }
-[data-status="paused"] :not(.quiet) > #lyrics { opacity: .65; }
+[data-status="paused"] :not(.quiet) > #lyrics { opacity: calc(.65 * var(--look-words, 1)); }
 
 #offline {
   position: fixed;

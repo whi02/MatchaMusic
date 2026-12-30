@@ -76,11 +76,17 @@ function dim() {
 function show(next) {
   if (next === view) return;
   view = next;
+  customize(false);
   $('dashboard').inert = view !== 'dashboard';
   $('stage').inert = view !== 'stage';
   $(view).focus({ preventScroll: true });
   updateStage(state, view === 'stage');
   if (view === 'dashboard' && reachable()) loadPlaylists();
+}
+
+function customize(open) {
+  $('look').hidden = !open;
+  $('customize').ariaExpanded = open;
 }
 
 function goHome() {
@@ -232,7 +238,8 @@ function toggleFullscreen() {
 // the browser keeps the first Esc for itself, so leaving fullscreen is the only sign of it
 document.addEventListener('fullscreenchange', () => {
   if (document.fullscreenElement) return;
-  if (!ownExit) goHome();
+  if (!ownExit && $('look').hidden) goHome();
+  if (!ownExit) customize(false);
   ownExit = false;
 });
 
@@ -244,6 +251,7 @@ $('home').onclick = goHome;
 // a clicked button must not take focus, or Space would press it again
 document.querySelector('#stage nav').onmousedown = (event) => event.preventDefault();
 $('fullscreen').onclick = toggleFullscreen;
+$('customize').onclick = () => customize($('look').hidden);
 $('art').onload = () => {
   $('bar-art').src = $('art').src;
   $('art').hidden = $('bar-art').hidden = false;
@@ -261,7 +269,7 @@ document.addEventListener('keydown', (event) => {
   if (event.metaKey || event.ctrlKey || event.altKey) return;
   // code, not key: with the Korean layout the F key types a Hangul letter
   if (event.code === 'Space') {
-    if (event.target.closest('button')) return;
+    if (event.target.closest('button, [type=color]')) return;
     event.preventDefault();
     // any command but open would launch a closed Music app
     if (!event.repeat && state && !blocked(state.status)) control('playpause');
@@ -270,7 +278,11 @@ document.addEventListener('keydown', (event) => {
   } else if (event.code === 'KeyB' && !event.repeat) {
     dim();
   } else if (event.key === 'Escape') {
-    goHome();
+    if ($('look').hidden) return goHome();
+    if ($('look').contains(document.activeElement)) $('customize').focus();
+    customize(false);
+  } else if (event.target.closest('#look')) {
+    // the arrow keys move the slider
   } else if ((event.code === 'ArrowLeft' || event.code === 'ArrowRight') && view === 'stage') {
     const text = nudge(event.code === 'ArrowRight' ? 1 : -1, event.shiftKey);
     if (text) hint(text);
