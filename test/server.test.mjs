@@ -218,3 +218,11 @@ test('artwork is read once per track and leaves no file behind', async (t) => {
   assert.equal(paths.length, 1);
   await assert.rejects(readFile(paths[0]), { code: 'ENOENT' });
 });
+
+test('an empty art file is no art and is not cached', async (t) => {
+  // leaves the file empty on the first run, writes the image from then on
+  await fakeOsascript(t, 'for last; do :; done\nif [ -e "$0.log" ]; then printf art > "$last"; else : > "$last"; fi\necho >> "$0.log"');
+  const id = 'FEDCBA9876543210';
+  assert.equal(await realMusic.getArtwork(id), null);
+  assert.deepEqual(await realMusic.getArtwork(id), Buffer.from('art'));
+});

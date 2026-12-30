@@ -94,7 +94,9 @@ export async function getArtwork(trackId) {
       if (err.code !== 'ENOENT') throw err;
       return null;
     });
-    if (data) lastArt = { id: trackId, data };
+    // an empty file is a failed write: caching it would hide the art until the track changes
+    if (!data?.length) return null;
+    lastArt = { id: trackId, data };
     return data;
   } finally {
     await rm(dir, { recursive: true, force: true });
