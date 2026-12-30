@@ -107,14 +107,9 @@ test('toRows: rows are never merged across lines', () => {
   assert.deepEqual(texts(toRows([sung(['we', 1, 1.1]), sung(['go', 1.1, 1.2])])), ['we', 'go']);
 });
 
-test('toRows: every row knows the first row of its line', () => {
-  const rows = toRows([sung(['one ', 1, 2], ['two', 2, 3]), sung(['…', 3, 4]), sung(['three ', 5, 6], ['four', 6, 7])]);
-  assert.deepEqual(rows.map((row) => row.first), [0, 0, 2, 2]);
-});
-
 test('toRows: lines sung over each other keep every word, in the order they are sung', () => {
   const rows = toRows([sung(['a ', 2, 3], ['b ', 3, 4], ['c', 4, 5]), sung(['x ', 3.5, 4.5], ['y', 4.5, 5.5]), sung(['z', 6, 7])]);
-  assert.deepEqual(rows.map((row) => [row.text, row.first]), [['a', 0], ['b', 0], ['x', 0], ['c', 0], ['y', 0], ['z', 5]]);
+  assert.deepEqual(texts(rows), ['a', 'b', 'x', 'c', 'y', 'z']);
 });
 
 test('toRows: punctuation joins the row before it', () => {

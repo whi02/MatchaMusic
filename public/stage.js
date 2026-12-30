@@ -199,8 +199,7 @@ function run() {
   // ahead while paused too, so pausing does not change the picture
   const t = (shownAt = heldAt(shownAt, positionAt(state, Date.now()) + AHEAD + (offset + outputOffset) / 10));
   const index = lineIndexAt(rows, t);
-  // a new line wipes the stage
-  const floor = Math.max(floorAt(rows, t), rows[index]?.first ?? 0);
+  const floor = floorAt(rows, t);
   stage.classList.toggle('quiet', quietAt(rows, index, t));
   if (index < floor) clear();
   else {

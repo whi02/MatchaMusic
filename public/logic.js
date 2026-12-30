@@ -83,13 +83,10 @@ function extend(row, gap, { text, end }) {
   row.end = end;
 }
 
-// one row per sung word; first is the row its line starts with
+// one row per sung word
 export function toRows(lines) {
   const rows = [];
   for (const line of lines) {
-    const last = rows.at(-1);
-    // a line that starts over the one before joins it, or the rest of that line would never show
-    const first = last?.start > line.words[0]?.start ? last.first : rows.length;
     let row;
     for (const word of wordsOf(line)) {
       cut(word).forEach((piece, i) => {
@@ -97,11 +94,11 @@ export function toRows(lines) {
         const silent = !/[\p{L}\p{N}]/u.test(text); // a dash or dots only ever follow a word of their line
         const quick = !i && row && start - row.start < FAST && row.text.length + text.length < 12;
         if (row && (silent || quick)) extend(row, i ? '' : ' ', piece);
-        else if (!silent) rows.push((row = { ...piece, first }));
+        else if (!silent) rows.push((row = piece));
       });
     }
   }
-  return rows.sort((a, b) => a.start - b.start);
+  return rows.sort((a, b) => a.start - b.start); // lines can overlap
 }
 
 // 0 to 1 as the stack moves: 0.17 s, no bounce
