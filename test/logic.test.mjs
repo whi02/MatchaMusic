@@ -325,6 +325,8 @@ test('offsetHint: says which way the lyrics moved', () => {
   assert.equal(offsetHint(-3), '가사 0.3초 늦게');
   assert.equal(offsetHint(-100), '가사 10.0초 늦게');
   assert.equal(offsetHint(0), '가사 시간 원래대로');
+  assert.equal(offsetHint(-2, true), '모든 곡 가사 0.2초 늦게');
+  assert.equal(offsetHint(0, true), '모든 곡 가사 시간 원래대로');
 });
 
 test('brightness steps 100, 60, 30 and around', () => {

@@ -240,9 +240,10 @@ export function parseOffset(stored) {
   return Number.isInteger(tenths) && Math.abs(tenths) <= 100 ? tenths : 0;
 }
 
-export function offsetHint(tenths) {
-  if (!tenths) return '가사 시간 원래대로';
-  return `가사 ${(Math.abs(tenths) / 10).toFixed(1)}초 ${tenths > 0 ? '빠르게' : '늦게'}`;
+export function offsetHint(tenths, everySong) {
+  const what = everySong ? '모든 곡 가사' : '가사';
+  if (!tenths) return `${what} 시간 원래대로`;
+  return `${what} ${(Math.abs(tenths) / 10).toFixed(1)}초 ${tenths > 0 ? '빠르게' : '늦게'}`;
 }
 
 const LEVELS = [100, 60, 30]; // percent

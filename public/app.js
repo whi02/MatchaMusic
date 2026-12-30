@@ -262,8 +262,8 @@ document.addEventListener('keydown', (event) => {
     dim();
   } else if (event.key === 'Escape') {
     goHome();
-  } else if ((event.code === 'ArrowLeft' || event.code === 'ArrowRight') && !event.shiftKey && view === 'stage') {
-    const text = nudge(event.code === 'ArrowRight' ? 1 : -1);
+  } else if ((event.code === 'ArrowLeft' || event.code === 'ArrowRight') && view === 'stage') {
+    const text = nudge(event.code === 'ArrowRight' ? 1 : -1, event.shiftKey);
     if (text) hint(text);
   }
 });

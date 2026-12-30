@@ -13,13 +13,33 @@ export const ACTIONS = ['open', 'playpause', 'next', 'previous'];
 const COMMANDS = { playpause: 'playpause', next: 'nextTrack', previous: 'previousTrack' };
 
 // Reading anything but running() would launch Music.
-const STATE = `function run() {
+const STATE = `
+// how the sound leaves this Mac, as Core Audio names it: 'blue' for Bluetooth, 'bltn' for the built-in speakers
+function output() {
+  ObjC.bindFunction('AudioObjectGetPropertyData', ['int', ['unsigned int', 'void *', 'unsigned int', 'void *', 'void *', 'void *']]);
+  const data = (bytes) => {
+    const d = $.NSMutableData.dataWithLength(bytes.length);
+    bytes.forEach((byte, i) => (d.mutableBytes[i] = byte));
+    return d;
+  };
+  const codes = (name) => [...name].reverse().map((c) => c.charCodeAt(0)); // a four-letter code, low byte first
+  const read = (object, name) => {
+    const out = data([0, 0, 0, 0]);
+    const address = data([...codes(name), ...codes('glob'), 0, 0, 0, 0]);
+    if ($.AudioObjectGetPropertyData(object, address.mutableBytes, 0, null, data([4, 0, 0, 0]).mutableBytes, out.mutableBytes)) throw 0;
+    return [0, 1, 2, 3].map((i) => out.bytes[i]);
+  };
+  const device = read(1, 'dOut').reduceRight((n, byte) => n * 256 + byte, 0);
+  return String.fromCharCode(...read(device, 'tran').reverse()).trim();
+}
+function run() {
   const music = Application('Music');
   const out = { status: 'closed', track: null, position: 0, at: Date.now() };
   if (!music.running()) return JSON.stringify(out);
   const state = music.playerState();
   out.status = state === 'stopped' || state === 'paused' ? state : 'playing';
   if (state !== 'stopped') {
+    try { out.output = output(); } catch (e) {}
     try {
       out.position = music.playerPosition() || 0;
       out.at = Date.now();

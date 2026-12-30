@@ -21,7 +21,17 @@ let settled; // the row index and floor whose words have stopped moving
 let shownAt; // seconds into the song, AHEAD included
 let offset = 0; // tenths of a second the lyrics of this song come early
 let songKey;
+let outputOffset = 0; // the same for every song on this sound output: Bluetooth is heard late
+let outputKey;
 let frame;
+
+function savedOffset(key) {
+  try {
+    return parseOffset(localStorage.getItem(key));
+  } catch {
+    return 0; // storage can be blocked
+  }
+}
 
 export function updateStage(next, shown) {
   const toggled = shown !== visible;
@@ -34,10 +44,13 @@ export function updateStage(next, shown) {
   const key = state.track && offsetKey(state.track);
   if (key !== songKey) {
     songKey = key;
-    offset = 0;
-    try {
-      offset = parseOffset(localStorage.getItem(key));
-    } catch {} // storage can be blocked
+    offset = savedOffset(key);
+    shownAt = undefined;
+  }
+  const output = `output:${state.output}`;
+  if (output !== outputKey) {
+    outputKey = output;
+    outputOffset = savedOffset(output);
     shownAt = undefined;
   }
   if (visible && !request) load();
@@ -184,7 +197,7 @@ function run() {
   cancelAnimationFrame(frame);
   if (!visible || !rows.length) return;
   // ahead while paused too, so pausing does not change the picture
-  const t = (shownAt = heldAt(shownAt, positionAt(state, Date.now()) + AHEAD + offset / 10));
+  const t = (shownAt = heldAt(shownAt, positionAt(state, Date.now()) + AHEAD + (offset + outputOffset) / 10));
   const index = lineIndexAt(rows, t);
   // a new line wipes the stage
   const floor = Math.max(floorAt(rows, t), rows[index]?.first ?? 0);
@@ -201,17 +214,20 @@ function run() {
   if (state.status === 'playing') frame = requestAnimationFrame(run);
 }
 
-// moves the lyrics of the song on stage and says by how much, or nothing without lyrics
-export function nudge(step) {
+// moves the lyrics of this song, or of every song, and says by how much, or nothing without lyrics
+export function nudge(step, everySong) {
   if (!visible || !rows.length) return;
-  offset = Math.min(100, Math.max(-100, offset + step));
+  const key = everySong ? outputKey : songKey;
+  const tenths = Math.min(100, Math.max(-100, (everySong ? outputOffset : offset) + step));
+  if (everySong) outputOffset = tenths;
+  else offset = tenths;
   try {
-    if (offset) localStorage.setItem(songKey, offset);
-    else localStorage.removeItem(songKey);
-  } catch {} // blocked: the change lasts until the song changes
+    if (tenths) localStorage.setItem(key, tenths);
+    else localStorage.removeItem(key);
+  } catch {} // blocked: the change lasts until the song or the output changes
   shownAt = undefined; // or a small step back would be taken for jitter
   run();
-  return offsetHint(offset);
+  return offsetHint(tenths, everySong);
 }
 
 addEventListener('resize', () => {
