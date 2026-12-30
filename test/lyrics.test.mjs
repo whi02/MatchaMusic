@@ -28,6 +28,22 @@ test('LRC: the next line or a blank line cuts the lit time short, blanks are dro
   assert.deepEqual(lines.map((l) => [l.start, l.end]), [[1, 2], [2, 2.5]]);
 });
 
+test('LRC: rows at one time keep the first text, over a translation or a blank', () => {
+  const lines = parseLrc('[00:01.00]abcd\n[00:01.00]번역\n[00:01.00]\n[00:02.00]\n[00:02.00]efgh\n[00:02.00]번역');
+  assert.deepEqual(lines.map((l) => [ms(l.start), ms(l.end)]), [[1, 2], [2, 3.9]]);
+  assert.deepEqual(texts(lines), ['abcd', 'efgh']);
+});
+
+test('LRC: a lone CR, CR CR LF, U+2028 and U+2029 are line breaks', () => {
+  const lines = parseLrc('[00:01.00]one\r[00:02.00]two\r\r\n[00:03.00]three\u2028[00:04.00]four\u2029[00:05.00]five');
+  assert.deepEqual(starts(lines), [1, 2, 3, 4, 5]);
+  assert.deepEqual(texts(lines), ['one', 'two', 'three', 'four', 'five']);
+});
+
+test('LRC: time tags inside a line are not shown', () => {
+  assert.deepEqual(texts(parseLrc('[00:01.00]<00:01.00>Hello <00:02.00>world <3')), ['Hello world <3']);
+});
+
 test('unspaced Japanese and Chinese split per character, unspaced Korean does not', () => {
   const [ja, zh, ko] = parseLrc('[00:01.00]かみの舟\n[00:10.00]纸船\n[00:20.00]종이배');
   assert.deepEqual(ja.words.map((w) => w.text), ['か', 'み', 'の', '舟']);
@@ -90,6 +106,13 @@ test('Lyricsfile: a shape we cannot read throws', () => {
   }
 });
 
+test('Lyricsfile: a translation at the same time is dropped', () => {
+  const line = (text, start) => `- text: ${text}\n  start_ms: ${start}\n  words:\n  - text: ${text}\n    start_ms: ${start}\n`;
+  const lines = parseLyricsfile(`lines:\n${line('first', 1000)}${line('second', 1000)}${line('third', 3000)}`);
+  assert.deepEqual(lines.map((l) => [l.words[0].text, l.start]), [['first', 1], ['third', 3]]);
+  assert.equal(lines[0].end, 3);
+});
+
 test('Lyricsfile: a last line without end_ms never ends before its last word starts', () => {
   const [line] = parseLyricsfile(`lines:
 - text: go now
@@ -101,6 +124,10 @@ test('Lyricsfile: a last line without end_ms never ends before its last word sta
     start_ms: 9000
 `);
   assert.deepEqual(shape([line]), [[1, 9.5, ['go ', 1, 9], ['now', 9, 9.5]]]);
+});
+
+test('Lyricsfile: a word without text throws', () => {
+  assert.throws(() => parseLyricsfile(FILE.replace("- text: two\n    start_ms", '- start_ms')));
 });
 
 const SONG = { title: 'Paper Boat', artist: 'Tin Drum', duration: 100 };
@@ -193,6 +220,11 @@ test('find: word sync from the lyricsfile, syncedLyrics when it is broken', asyn
   assert.equal(texts(await good.find(SONG))[0], 'one two');
   const bad = fake(() => [record({ hasWordSync: true, lyricsfile: FILE.replace("'one '", "'one ") })]);
   assert.deepEqual(texts(await bad.find(SONG)), ['line sync']);
+});
+
+test('find: a record that cannot be read gives way to one that can', async () => {
+  const broken = record({ hasWordSync: true, lyricsfile: 'lines:\n- text: |\n', syncedLyrics: 'no times here' });
+  assert.equal((await fake(() => [broken, record()]).find(SONG)).length, 1);
 });
 
 test('find: keeps the latest 50 songs, misses included', async () => {

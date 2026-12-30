@@ -28,15 +28,17 @@ function estimate(text, start, limit = Infinity) {
 
 export function parseLrc(text) {
   const rows = [];
-  for (const row of text.split(/\r?\n/)) {
+  for (const row of text.split(/[\r\n\u2028\u2029]/)) {
     const [, stamps, rest] = row.match(/^\s*((?:\[\d+:\d+(?:\.\d+)?\]\s*)*)(.*)$/);
     for (const [, min, sec] of stamps.matchAll(/\[(\d+):([\d.]+)\]/g)) {
-      rows.push({ start: min * 60 + Number(sec), text: rest.trim() });
+      rows.push({ start: min * 60 + Number(sec), text: rest.replace(/<\d+:\d+(?:\.\d+)?>/g, '').trim() });
     }
   }
-  rows.sort((a, b) => a.start - b.start);
+  // at one time the first text wins, over a translation or a blank row
+  rows.sort((a, b) => a.start - b.start || !a.text - !b.text);
+  const kept = rows.filter((row, i) => row.start !== rows[i - 1]?.start);
   // blank rows only mark where the line before them ends
-  return rows.flatMap((row, i) => (row.text ? [estimate(row.text, row.start, rows[i + 1]?.start)] : []));
+  return kept.flatMap((row, i) => (row.text ? [estimate(row.text, row.start, kept[i + 1]?.start)] : []));
 }
 
 function scalar(raw = '') {
@@ -70,13 +72,15 @@ export function parseLyricsfile(yaml) {
     const target = inWord ? lines.at(-1).words.at(-1) : lines.at(-1);
     if (key !== 'words') target[key] = scalar(raw);
   }
-  return lines.flatMap((line, i) => {
-    const { text = '', words } = line;
-    if (!text.trim()) return [];
+  // a second text at the same time is a translation
+  const kept = lines.filter((line, i) => line.text?.trim() && line.start_ms !== lines.slice(0, i).findLast((other) => other.text?.trim())?.start_ms);
+  return kept.flatMap((line, i) => {
+    const { text, words } = line;
     const start = seconds(line.start_ms);
-    const limit = line.end_ms ?? lines[i + 1]?.start_ms;
+    const limit = line.end_ms ?? kept[i + 1]?.start_ms;
     const end = limit === undefined ? undefined : seconds(limit);
     if (!words.length) return [estimate(text, start, end)];
+    if (words.some((word) => word.text === undefined)) throw new Error('word without text');
     const starts = words.map((word) => seconds(word.start_ms));
     const last = end ?? Math.max(estimate(text, start).end, starts.at(-1) + 0.5);
     return [{ start, end: last, words: words.map((word, j) => ({ text: word.text, start: starts[j], end: starts[j + 1] ?? last })) }];
@@ -144,9 +148,8 @@ export function createLyrics({ fetch }) {
 
   async function lookup(song) {
     const { title, artist } = song;
-    const record =
-      pickRecord(await search({ track_name: title, artist_name: artist }), song) ??
-      pickRecord(await search({ track_name: title }), song);
+    const pick = async (params) => pickRecord((await search(params)).filter(linesOf), song); // only records we can read
+    const record = (await pick({ track_name: title, artist_name: artist })) ?? (await pick({ track_name: title }));
     return record && linesOf(record);
   }
 
