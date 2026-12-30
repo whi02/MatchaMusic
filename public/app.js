@@ -1,5 +1,5 @@
 import { nextView } from './logic.js';
-import { keepAwake, updateStage } from './stage.js';
+import { keepAwake, nudge, updateStage } from './stage.js';
 
 const $ = (id) => document.getElementById(id);
 const blocked = (status) => status === 'closed' || status === 'denied';
@@ -20,6 +20,7 @@ let loading;
 let problem = ''; // why the last state read failed
 let failure = ''; // the last action that failed, shown for a moment
 let failureTimer;
+let hintTimer;
 let plays = 0; // play clicks so far
 let playing = Promise.resolve();
 
@@ -48,6 +49,14 @@ function fail(text) {
   failure = text;
   notify();
   if (text) failureTimer = setTimeout(fail, 4000, '');
+}
+
+// a short note about a key press
+function hint(text) {
+  clearTimeout(hintTimer);
+  say('hint', text);
+  $('hint').classList.add('on');
+  hintTimer = setTimeout(() => $('hint').classList.remove('on'), 1500);
 }
 
 function show(next) {
@@ -238,6 +247,9 @@ document.addEventListener('keydown', (event) => {
     toggleFullscreen();
   } else if (event.key === 'Escape') {
     goHome();
+  } else if ((event.code === 'ArrowLeft' || event.code === 'ArrowRight') && !event.shiftKey && view === 'stage') {
+    const text = nudge(event.code === 'ArrowRight' ? 1 : -1);
+    if (text) hint(text);
   }
 });
 

@@ -1,4 +1,4 @@
-import { cameraAt, floorAt, glide, hasDarkEdge, heldAt, iconFor, lineIndexAt, pickColors, positionAt, quietAt, toRows } from './logic.js';
+import { cameraAt, floorAt, glide, hasDarkEdge, heldAt, iconFor, lineIndexAt, offsetHint, offsetKey, parseOffset, pickColors, positionAt, quietAt, toRows } from './logic.js';
 
 const $ = (id) => document.getElementById(id);
 const stage = $('stage');
@@ -18,6 +18,8 @@ let rows = [];
 const onScreen = new Map(); // row index -> its element and size
 let current;
 let shownAt; // seconds into the song, AHEAD included
+let offset = 0; // tenths of a second the lyrics of this song come early
+let songKey;
 let frame;
 
 export function updateStage(next, shown) {
@@ -27,6 +29,15 @@ export function updateStage(next, shown) {
   if (state.track?.id !== trackId) {
     reset();
     trackId = state.track?.id;
+  }
+  const key = state.track && offsetKey(state.track);
+  if (key !== songKey) {
+    songKey = key;
+    offset = 0;
+    try {
+      offset = parseOffset(localStorage.getItem(key));
+    } catch {} // storage can be blocked
+    shownAt = undefined;
   }
   if (visible && !request) load();
   if (toggled) wake();
@@ -172,7 +183,7 @@ function run() {
   cancelAnimationFrame(frame);
   if (!visible || !rows.length) return;
   // ahead while paused too, so pausing does not change the picture
-  const t = (shownAt = heldAt(shownAt, positionAt(state, Date.now()) + AHEAD));
+  const t = (shownAt = heldAt(shownAt, positionAt(state, Date.now()) + AHEAD + offset / 10));
   const index = lineIndexAt(rows, t);
   // a new line wipes the stage
   const floor = Math.max(floorAt(rows, t), rows[index]?.first ?? 0);
@@ -184,6 +195,19 @@ function run() {
     current = index;
   }
   if (state.status === 'playing') frame = requestAnimationFrame(run);
+}
+
+// moves the lyrics of the song on stage and says by how much, or nothing without lyrics
+export function nudge(step) {
+  if (!visible || !rows.length) return;
+  offset = Math.min(100, Math.max(-100, offset + step));
+  try {
+    if (offset) localStorage.setItem(songKey, offset);
+    else localStorage.removeItem(songKey);
+  } catch {} // blocked: the change lasts until the song changes
+  shownAt = undefined; // or a small step back would be taken for jitter
+  run();
+  return offsetHint(offset);
 }
 
 addEventListener('resize', () => {

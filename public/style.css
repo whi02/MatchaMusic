@@ -237,6 +237,23 @@ nav button:is(:hover, :focus-visible) { color: #fff; }
   background: #000;
 }
 
+/* top left is clear of the words, the cover and the buttons, and above the dashboard title */
+#hint {
+  position: fixed;
+  z-index: 3;
+  top: .75rem;
+  left: 1.5rem;
+  padding: .35rem .9rem;
+  border-radius: 99rem;
+  background: rgb(0 0 0 / .7);
+  font-size: 1rem;
+  font-weight: 700;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .4s;
+}
+#hint.on { opacity: 1; }
+
 @media (prefers-reduced-motion: reduce) {
   /* ids, to outrank the two scale rules above */
   #dashboard[inert], #stage[inert] { transform: none; filter: none; }

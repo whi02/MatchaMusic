@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cameraAt, floorAt, glide, hasDarkEdge, heldAt, iconFor, lineIndexAt, nextView, pickColors, positionAt, quietAt, toRows } from '../public/logic.js';
+import { cameraAt, floorAt, glide, hasDarkEdge, heldAt, iconFor, lineIndexAt, nextView, offsetHint, offsetKey, parseOffset, pickColors, positionAt, quietAt, toRows } from '../public/logic.js';
 
 const state = (status, id = 'A', more = {}) => ({
   status,
@@ -305,4 +305,24 @@ test('pickColors: black and grey art give three soft greys', () => {
       assert.ok(saturation <= 15 && light >= 35 && light <= 80, color);
     }
   }
+});
+
+test('offsetKey: one key per song by title and artist, whatever the track id', () => {
+  const key = offsetKey({ id: 'A', title: 'Song', artist: 'Singer' });
+  assert.equal(offsetKey({ id: 'B', title: 'Song', artist: 'Singer' }), key);
+  assert.notEqual(offsetKey({ title: 'Song', artist: 'Other' }), key);
+  assert.notEqual(offsetKey({ title: 'a b', artist: 'c' }), offsetKey({ title: 'a', artist: 'b c' }));
+});
+
+test('parseOffset: whole tenths from -100 to 100, anything else is 0', () => {
+  for (const [stored, want] of [['3', 3], ['-100', -100], ['100', 100], ['101', 0], ['-101', 0], ['1.5', 0], ['abc', 0], ['', 0], [null, 0]]) {
+    assert.equal(parseOffset(stored), want, String(stored));
+  }
+});
+
+test('offsetHint: says which way the lyrics moved', () => {
+  assert.equal(offsetHint(3), '가사 0.3초 빠르게');
+  assert.equal(offsetHint(-3), '가사 0.3초 늦게');
+  assert.equal(offsetHint(-100), '가사 10.0초 늦게');
+  assert.equal(offsetHint(0), '가사 시간 원래대로');
 });

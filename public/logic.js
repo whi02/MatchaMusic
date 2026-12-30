@@ -231,3 +231,16 @@ export function pickColors(rgba) {
   }
   return hues.map(([h, s, l]) => css(h, Math.max(s, 0.7), clamp(l, 0.52, 0.68)));
 }
+
+// the listener's timing for one song, in tenths of a second; title and artist, since a stream's track id can change
+export const offsetKey = ({ title, artist }) => `offset:${JSON.stringify([title, artist])}`;
+
+export function parseOffset(stored) {
+  const tenths = Number(stored);
+  return Number.isInteger(tenths) && Math.abs(tenths) <= 100 ? tenths : 0;
+}
+
+export function offsetHint(tenths) {
+  if (!tenths) return '가사 시간 원래대로';
+  return `가사 ${(Math.abs(tenths) / 10).toFixed(1)}초 ${tenths > 0 ? '빠르게' : '늦게'}`;
+}
