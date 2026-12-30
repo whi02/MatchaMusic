@@ -390,5 +390,7 @@ test('roundnessOf: rests do not count as slow singing', () => {
 test('parseLook: keeps only known settings with values in range', () => {
   assert.deepEqual(parseLook('{"light":40,"light1":"#ff00aa","corner":0}'), { light: 40, light1: '#ff00aa', corner: 0 });
   assert.deepEqual(parseLook('{"light":140,"speed":"fast","size":null,"now":"red","plate":"#fff;x","other":1}'), {});
+  assert.deepEqual(parseLook('{"shape":"bolt"}'), { shape: 'bolt' });
+  for (const shape of ['"star"', '"toString"', '1', 'null']) assert.deepEqual(parseLook(`{"shape":${shape}}`), {}, shape);
   for (const broken of [null, '', 'null', '{', '[]', '5', '"x"']) assert.deepEqual(parseLook(broken), {}, broken);
 });

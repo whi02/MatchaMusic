@@ -291,7 +291,10 @@ export function roundnessOf(rows, genre = '') {
   return (1 - clamp((sung / seconds - 1.8) / 1.4 + nudge, 0, 1)) ** 2;
 }
 
-// everything the user can change on the stage; without a unit it is a color
+// drawn in style.css under the same names
+export const SHAPES = { plain: '기본', bolt: '번개', burst: '폭발', crown: '왕관', teeth: '톱니', cloud: '구름', ticket: '티켓', slant: '기울임', bevel: '깎임', scoop: '오목' };
+
+// everything the user can change on the stage; without a unit or options it is a color
 export const LOOK = [
   { group: '테두리 빛', key: 'light', label: '밝기', unit: '%', min: 0, max: 100, usual: 100 },
   { key: 'reach', label: '번짐', unit: '%', min: 0, max: 200, usual: 100 },
@@ -303,7 +306,8 @@ export const LOOK = [
   { key: 'past', label: '지나간 단어 색' },
   { key: 'words', label: '글자 불투명도', unit: '%', min: 10, max: 100, usual: 100 },
   { key: 'size', label: '글자 크기', unit: '%', min: 50, max: 120, usual: 100 },
-  { group: '가사 상자', key: 'plate', label: '상자 색' },
+  { group: '가사 상자', key: 'shape', label: '상자 모양', options: SHAPES },
+  { key: 'plate', label: '상자 색' },
   { key: 'plates', label: '상자 불투명도', unit: '%', min: 0, max: 100, usual: 100 },
   { key: 'corner', label: '모서리 곡률', unit: '%', min: 0, max: 100, usual: 0 },
 ];
@@ -316,7 +320,9 @@ export function parseLook(stored) {
   } catch {
     return {};
   }
-  const good = ({ key, unit, min, max }) =>
-    unit ? Number.isFinite(saved[key]) && saved[key] >= min && saved[key] <= max : /^#[0-9a-f]{6}$/.test(saved[key]);
+  const good = ({ key, unit, options, min, max }) => {
+    if (options) return Object.hasOwn(options, saved[key]);
+    return unit ? Number.isFinite(saved[key]) && saved[key] >= min && saved[key] <= max : /^#[0-9a-f]{6}$/.test(saved[key]);
+  };
   return Object.fromEntries(LOOK.filter(good).map(({ key }) => [key, saved[key]]));
 }

@@ -18,6 +18,7 @@ export function buildLook(automatic, changed) {
   const rows = [];
 
   function apply() {
+    document.documentElement.dataset.shape = look.shape ?? 'plain';
     for (const { key, unit } of LOOK) {
       const value = unit ? look[key] / 100 : look[key];
       if (key in look) document.documentElement.style.setProperty(`--look-${key}`, value);
@@ -27,6 +28,7 @@ export function buildLook(automatic, changed) {
 
   function refresh() {
     const now = automatic();
+    panel.querySelector(`[value="${look.shape ?? 'plain'}"]`).checked = true;
     for (const { key, unit, usual, input, output, auto } of rows) {
       input.value = look[key] ?? now[key] ?? usual;
       output.textContent = unit ? `${input.value}${unit}` : '';
@@ -44,9 +46,32 @@ export function buildLook(automatic, changed) {
     changed();
   }
 
+  // one radio button for each shape, drawn by the same rules as the word boxes
+  function shapes(label, options) {
+    const field = Object.assign(document.createElement('fieldset'), { className: 'shapes' });
+    field.append(Object.assign(document.createElement('legend'), { textContent: label }));
+    for (const [value, name] of Object.entries(options)) {
+      const tile = document.createElement('label');
+      const input = Object.assign(document.createElement('input'), { type: 'radio', name: 'shape', value });
+      const sample = Object.assign(document.createElement('span'), { className: 'word', textContent: '가', ariaHidden: true });
+      sample.dataset.shape = value;
+      input.onchange = () => {
+        look.shape = value;
+        update();
+      };
+      tile.append(input, sample, name);
+      field.append(tile);
+    }
+    return field;
+  }
+
   for (const setting of LOOK) {
-    const { key, group, label, unit, min, max } = setting;
+    const { key, group, label, unit, options, min, max } = setting;
     if (group) panel.append(Object.assign(document.createElement('h3'), { textContent: group }));
+    if (options) {
+      panel.append(shapes(label, options));
+      continue;
+    }
     const row = Object.assign(document.createElement('div'), { className: 'setting' });
     const name = Object.assign(document.createElement('label'), { htmlFor: `look-${key}`, textContent: label });
     const input = Object.assign(document.createElement('input'), { id: `look-${key}`, type: unit ? 'range' : 'color' });

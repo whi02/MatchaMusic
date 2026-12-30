@@ -147,7 +147,7 @@ svg {
   top: 48%;
   display: flex;
   align-items: center;
-  gap: .16em;
+  gap: calc(.16em + var(--side)); /* an icon stays clear of the box */
   width: max-content;
   line-height: 1.02;
   font-weight: 700;
@@ -160,12 +160,45 @@ svg {
 .word::before {
   content: '';
   position: absolute;
-  inset: .06em 0 0;
-  border-radius: calc(var(--look-corner, var(--round, 0)) * .5em); /* --round is set for each song */
+  inset: var(--top) calc(-1 * var(--side)) var(--bottom);
+  border-radius: max(var(--cut), var(--look-corner, var(--round, 0)) * var(--bend)); /* --round is set for each song */
+  corner-shape: var(--corners); /* a browser without it draws round corners */
+  clip-path: var(--clip);
+  mask: var(--mask);
   /* the lightness cap keeps white text at 3:1 or better on every album color */
   background: var(--look-plate, oklch(from color-mix(in srgb, var(--c1) 74%, #000) min(l, .6) c h));
   opacity: calc(var(--box) * var(--look-plates, 1));
 }
+/* the box shapes: every one starts from the plain box, since a sample sits inside the chosen shape's page */
+[data-shape] { --top: .06em; --side: 0em; --bottom: 0em; --bend: 0em; --cut: 0em; --corners: round; --clip: none; --mask: none; }
+[data-shape="plain"] { --bend: .5em; }
+[data-shape="bolt"] {
+  --top: -.3em; --side: .55em; --bottom: -.34em;
+  --clip: polygon(0 100%, .46em 58%, .18em 60%, .6em 16%, 50% 20%, calc(50% + .3em) 2%, calc(50% + .26em) 13%, calc(100% - .65em) 12%, 100% 0, calc(100% - .46em) 42%, calc(100% - .18em) 40%, calc(100% - .6em) 84%, 50% 80%, calc(50% - .3em) 98%, calc(50% - .26em) 87%, .65em 88%);
+}
+[data-shape="burst"] {
+  --top: -.26em; --side: .4em; --bottom: -.3em;
+  --clip: polygon(0 50%, 9% 40%, 2% 22%, 14% 25%, 15% 3%, 27% 17%, 36% 0, 46% 15%, 57% 1%, 65% 16%, 80% 2%, 82% 21%, 98% 17%, 91% 38%, 100% 52%, 91% 62%, 97% 82%, 83% 78%, 80% 98%, 68% 84%, 58% 100%, 49% 85%, 38% 99%, 30% 84%, 16% 97%, 15% 77%, 2% 80%, 9% 61%);
+}
+[data-shape="crown"] {
+  --top: -.34em; --side: .16em;
+  --clip: polygon(.1em 100%, 0 6%, 17% 32%, 33% 4%, 42% 32%, 50% 0, 58% 32%, 67% 4%, 83% 32%, 100% 6%, calc(100% - .1em) 100%);
+}
+[data-shape="teeth"] {
+  --side: .14em;
+  --clip: polygon(.14em 0, calc(100% - .14em) 0, 100% 10%, calc(100% - .14em) 20%, 100% 30%, calc(100% - .14em) 40%, 100% 50%, calc(100% - .14em) 60%, 100% 70%, calc(100% - .14em) 80%, 100% 90%, calc(100% - .14em) 100%, .14em 100%, 0 90%, .14em 80%, 0 70%, .14em 60%, 0 50%, .14em 40%, 0 30%, .14em 20%, 0 10%);
+}
+[data-shape="cloud"] {
+  --top: -.1em; --side: .2em; --bottom: -.16em;
+  --mask: radial-gradient(farthest-side, #000 96%, #0000) 0 0 / .4em .4em round, linear-gradient(#000 0 0) center / calc(100% - .38em) calc(100% - .38em) no-repeat;
+}
+[data-shape="ticket"] {
+  --side: .2em; --bend: .3em;
+  --mask: radial-gradient(circle .17em at 0 50%, #0000 96%, #000) left / 51% 100% no-repeat, radial-gradient(circle .17em at 100% 50%, #0000 96%, #000) right / 51% 100% no-repeat;
+}
+[data-shape="slant"] { --side: .2em; --clip: polygon(.26em 0, 100% 0, calc(100% - .26em) 100%, 0 100%); }
+[data-shape="bevel"] { --side: .1em; --bend: .5em; --cut: .24em; --corners: bevel; }
+[data-shape="scoop"] { --side: .14em; --bend: .5em; --cut: .2em; --corners: scoop; }
 /* each letter leans and bows with its distance from the lens centre */
 .letter {
   position: relative;
@@ -279,6 +312,15 @@ nav button:active { scale: .92; }
 .setting output { font-size: .8125rem; text-align: right; font-variant-numeric: tabular-nums; }
 #look button { padding: .3rem .7rem; border-radius: 99rem; background: rgb(255 255 255 / .14); font-size: .8125rem; font-weight: 600; }
 #look button:disabled { background: none; color: var(--soft); cursor: default; }
+.shapes { display: grid; grid-template-columns: repeat(5, 1fr); gap: .3rem; margin-bottom: .5rem; border: 0; }
+.shapes legend { position: absolute; clip-path: inset(50%); }
+.shapes label { position: relative; display: grid; justify-items: center; gap: .5rem; padding: .75rem 0 .4rem; border-radius: .75rem; font-size: .75rem; cursor: pointer; }
+.shapes input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.shapes .word { --c1: var(--matcha); --box: 1; --look-plates: 1; isolation: isolate; padding: 0 .3em; font-size: 1.25rem; font-weight: 700; line-height: 1.1; }
+.shapes .word::before { z-index: -1; }
+.shapes label:hover { background: rgb(255 255 255 / .1); }
+.shapes label:has(:checked) { background: rgb(255 255 255 / .2); }
+.shapes label:has(:focus-visible) { outline: 3px solid var(--matcha); }
 #look .reset { width: 100%; margin-top: 1.1rem; padding: .7rem; font-size: .9375rem; }
 #playpause svg { width: 2.1rem; height: 2.1rem; }
 [data-status="playing"] .i-play, body:not([data-status="playing"]) .i-pause { display: none; }
