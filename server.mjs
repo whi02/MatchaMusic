@@ -119,6 +119,10 @@ export function createApp({ music, lyrics }) {
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.PORT || 4747);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    console.error(`PORT는 1부터 65535 사이의 숫자여야 합니다: ${process.env.PORT}`);
+    process.exit(1);
+  }
   const server = createApp({ music: realMusic, lyrics: createLyrics({ fetch }) });
   server.on('error', (err) => {
     if (err.code !== 'EADDRINUSE') throw err;

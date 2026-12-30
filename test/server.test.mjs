@@ -1,3 +1,5 @@
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -225,4 +227,12 @@ test('an empty art file is no art and is not cached', async (t) => {
   const id = 'FEDCBA9876543210';
   assert.equal(await realMusic.getArtwork(id), null);
   assert.deepEqual(await realMusic.getArtwork(id), Buffer.from('art'));
+});
+
+test('a PORT that is not a port number is refused with a message', async () => {
+  for (const PORT of ['abc', '0', '70000', '47.5']) {
+    const err = await promisify(execFile)(process.execPath, ['server.mjs'], { env: { ...process.env, PORT }, timeout: 5000 }).catch((e) => e);
+    assert.equal(err.code, 1, PORT);
+    assert.match(err.stderr, /^PORT는 1부터 65535 사이의 숫자여야 합니다/, PORT);
+  }
 });
