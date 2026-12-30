@@ -13,6 +13,7 @@ let artId;
 let artTries;
 let artTimer;
 let leaves = 0; // times the user asked for the dashboard
+let clicked; // leaves when a playlist was clicked, until its music starts
 let ownExit = false;
 let listed; // the answer on screen, so an unchanged list keeps its focus and scroll
 let listMissing = false;
@@ -91,6 +92,8 @@ function render() {
   const { status, track } = state;
   const title = track ? track.title : active(status) ? '곡 정보를 읽을 수 없습니다' : '';
   document.body.dataset.status = status;
+  // its button is about to go away, and the keyboard focus with it
+  if (status !== 'closed' && $('closed').contains(document.activeElement)) $('dashboard').focus({ preventScroll: true });
   $('closed').hidden = status !== 'closed';
   $('denied').hidden = status !== 'denied';
   $('library').hidden = blocked(status);
@@ -124,7 +127,10 @@ async function read() {
   const prev = state;
   state = next;
   render();
-  show(nextView(view, prev, next));
+  const target = nextView(view, prev, next);
+  // Esc while the music was about to start: stay on the dashboard
+  if (target === 'dashboard' || clicked === undefined || clicked === leaves) show(target);
+  if (next.status === 'playing') clicked = undefined;
   updateStage(state, view === 'stage');
   if (!blocked(next.status) && (!prev || blocked(prev.status))) loadPlaylists();
 }
@@ -171,7 +177,7 @@ function playlistItem({ id, name, count }) {
   button.ariaLabel = `${name}, ${count}곡 재생`;
   button.onclick = async () => {
     const wasPlaying = state.status === 'playing';
-    const seen = leaves;
+    const seen = (clicked = leaves);
     enterFullscreen();
     const mine = ++plays;
     // one at a time, so the last click wins; a click that is overtaken, or would launch a closed app, is never sent
@@ -179,6 +185,7 @@ function playlistItem({ id, name, count }) {
     const ok = await playing;
     if (mine !== plays) return;
     fail(ok ? '' : '재생하지 못했습니다');
+    if (!ok) clicked = undefined;
     // switching playlists does not change the status, so nextView cannot move the view
     if (ok && wasPlaying && seen === leaves && active(state.status)) show('stage');
   };
