@@ -1,7 +1,7 @@
 :root {
   color-scheme: dark;
   --matcha: #a8d46f;
-  --soft: rgb(255 255 255 / .55);
+  --soft: rgb(235 235 245 / .6);
   /* grows the rem-based layout on 4K without overriding the reader's font size */
   font-size: max(100%, min(.8333vw, 1.4815vh));
 }
@@ -10,7 +10,7 @@
 body {
   background: #000;
   color: #fff;
-  font-family: -apple-system, "SF Pro Display", "Apple SD Gothic Neo", sans-serif;
+  font-family: system-ui, "Apple SD Gothic Neo", sans-serif;
   overflow: hidden;
 }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
@@ -36,77 +36,100 @@ button:focus-visible { outline: 3px solid var(--matcha); outline-offset: 4px; }
 #dashboard {
   display: flex;
   flex-direction: column;
-  gap: 3.5rem;
+  gap: 2rem;
   overflow-y: auto;
-  padding: 3rem 4rem 0;
+  padding: 3rem 4rem 1.5rem;
   scroll-padding-bottom: 7rem;
 }
-h1 {
-  font-size: clamp(2rem, 3vw, 3.5rem);
-  font-weight: 800;
-  letter-spacing: -.04em;
+h1 { font-size: clamp(2rem, 2.6vw, 3rem); font-weight: 700; letter-spacing: -.022em; }
+
+svg {
+  display: block;
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
+/* controls float over the content on a pane of glass */
+.glass {
+  background: rgb(72 72 80 / .38);
+  backdrop-filter: blur(24px) saturate(1.8);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .2), inset 0 0 0 1px rgb(255 255 255 / .1), 0 .5rem 2rem rgb(0 0 0 / .45);
+}
+@media (prefers-reduced-transparency: reduce) { .glass { background: #2c2c2e; backdrop-filter: none; } }
 
 #library { flex: 1 0 auto; }
-#playlists { list-style: none; }
+#playlists { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); gap: 1.5rem; list-style: none; }
 #playlists button {
+  position: relative;
   display: flex;
-  align-items: baseline;
-  gap: 1.25rem;
-  max-width: 100%;
-  padding: .1em 0;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: .25rem;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 1.25rem;
+  border-radius: 1.5rem;
+  /* dark enough at the bottom for white text */
+  background: linear-gradient(165deg in oklch, oklch(.68 .15 var(--hue)), oklch(.4 .12 var(--hue)));
   text-align: left;
-  font-size: clamp(2.5rem, 5.4vw, 6.5rem);
-  font-weight: 800;
-  letter-spacing: -.04em;
-  line-height: 1.05;
-  color: rgb(255 255 255 / .4);
-  transition: color .2s;
+  transition: scale .3s cubic-bezier(.2, .8, .2, 1);
 }
-#playlists button:is(:hover, :focus-visible) { color: #fff; }
-#playlists .name { min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
-#playlists .count {
-  flex: none;
-  font-size: 1rem;
-  font-weight: 600;
-  letter-spacing: 0;
-  color: var(--soft);
-}
-
-.notice { display: flex; flex-direction: column; align-items: flex-start; gap: 1.5rem; }
-.notice p:first-child {
-  font-size: clamp(2.5rem, 5.4vw, 6.5rem);
-  font-weight: 800;
-  letter-spacing: -.04em;
-  line-height: 1.1;
-  word-break: keep-all;
-}
-.help { font-size: 1.25rem; line-height: 1.6; color: var(--soft); max-width: 40rem; word-break: keep-all; }
-.open {
-  padding: .9rem 2rem;
-  border-radius: 99rem;
-  background: var(--matcha);
-  color: #000;
-  font-size: 1.25rem;
+#playlists li { --hue: 130; }
+#playlists li:nth-child(6n + 2) { --hue: 265; }
+#playlists li:nth-child(6n + 3) { --hue: 25; }
+#playlists li:nth-child(6n + 4) { --hue: 215; }
+#playlists li:nth-child(6n + 5) { --hue: 345; }
+#playlists li:nth-child(6n) { --hue: 65; }
+#playlists button:is(:hover, :focus-visible) { scale: 1.03; }
+#playlists button:active { scale: .98; }
+#playlists svg { position: absolute; top: 1.1rem; right: 1.1rem; opacity: 0; transition: opacity .2s; }
+#playlists button:is(:hover, :focus-visible) svg { opacity: 1; }
+#playlists .name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+  font-size: 1.5rem;
   font-weight: 700;
+  letter-spacing: -.02em;
+  line-height: 1.2;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
+#playlists .count { font-size: 1rem; color: rgb(255 255 255 / .8); }
+
+.notice { display: flex; flex-direction: column; align-items: center; gap: .75rem; margin: auto; text-align: center; }
+.notice svg { width: 4rem; height: 4rem; margin-bottom: .5rem; color: #98989f; }
+.notice p:first-of-type { font-size: 1.75rem; font-weight: 700; letter-spacing: -.02em; word-break: keep-all; }
+.help { font-size: 1.125rem; line-height: 1.5; color: var(--soft); max-width: 36rem; word-break: keep-all; }
+.open { margin-top: 1rem; padding: .75rem 1.75rem; border-radius: 99rem; background: var(--matcha); color: #000; font-size: 1.125rem; font-weight: 600; }
 
 #bar {
   position: sticky;
   bottom: 0;
   display: flex;
   flex: none;
-  align-items: baseline;
-  gap: 1rem;
+  align-items: center;
+  align-self: center;
+  gap: .9rem;
+  width: min(28rem, 100%);
+  min-height: 4.25rem;
   margin-top: auto;
-  padding: 1.5rem 0 2rem;
-  background: #000;
+  padding: .6rem 1.25rem .6rem .6rem;
+  border-radius: 1.5rem;
   text-align: left;
-  font-size: 1.25rem;
-  font-weight: 700;
 }
-#bar:focus-visible { outline-offset: -3px; }
-#bar-label { flex: none; color: var(--matcha); }
+#bar-art { width: 3rem; height: 3rem; object-fit: cover; border-radius: .9rem; }
+#bar-art[hidden] + .clip { margin-left: .75rem; }
+#bar .clip { flex: 1; }
+#bar .clip span { display: block; overflow: hidden; text-overflow: ellipsis; }
+#bar-title { font-size: 1.125rem; font-weight: 600; }
+#bar-label { font-size: .9375rem; color: var(--soft); }
 
 /* the word column: only words already sung, stacked under a lens */
 #lyrics {
@@ -126,8 +149,8 @@ h1 {
   gap: .16em;
   width: max-content;
   line-height: 1.02;
-  font-weight: 800;
-  letter-spacing: -.035em;
+  font-weight: 700;
+  letter-spacing: -.03em;
   color: color-mix(in srgb, var(--c1) 42%, #fff);
   will-change: transform;
 }
@@ -137,6 +160,7 @@ h1 {
   content: '';
   position: absolute;
   inset: .06em 0 0;
+  border-radius: .16em;
   /* the lightness cap keeps white text at 3:1 or better on every album color */
   background: oklch(from color-mix(in srgb, var(--c1) 74%, #000) min(l, .6) c h);
   opacity: var(--box);
@@ -186,7 +210,7 @@ h1 {
 /* the cover fills the stage while nobody sings, and steps aside for the words */
 .nowplaying {
   position: absolute;
-  inset: 0 0 5rem; /* the controls sit below */
+  inset: 0 0 6.5rem; /* the controls sit below */
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -198,10 +222,10 @@ h1 {
 .quiet .nowplaying { transform: none; }
 .nowplaying > div { max-width: 64vw; margin-top: 4vh; }
 #art {
-  width: min(66vh, 60vw);
-  height: min(66vh, 60vw);
+  width: min(62vh, 60vw);
+  height: min(62vh, 60vw);
   object-fit: cover;
-  border-radius: 1.6vh;
+  border-radius: 2.4vh;
   animation: breathe 14s steps(210) infinite alternate;
 }
 /* a cover with dark edges melts into the black */
@@ -215,13 +239,27 @@ h1 {
 #art[src][hidden] { display: block !important; visibility: hidden; } /* holds its place while loading */
 @keyframes breathe { to { transform: scale(1.05); } }
 #stage[inert] #art, [data-status="paused"] #art { animation-play-state: paused; }
-#title { font-size: max(3.6vh, 2rem); font-weight: 800; letter-spacing: -.03em; }
-#artist { margin-top: .3em; font-size: max(2.3vh, 1.45rem); font-weight: 600; color: var(--soft); }
+#title { font-size: max(3.4vh, 1.9rem); font-weight: 700; letter-spacing: -.022em; }
+#artist { margin-top: .25em; font-size: max(2.2vh, 1.35rem); color: var(--soft); }
 
-nav { position: absolute; right: 4vw; bottom: 2.5rem; display: flex; gap: 1.5rem; transition: opacity .6s; }
-nav button { padding: .5rem 0; font-size: 1rem; font-weight: 700; color: var(--soft); }
-nav button:is(:hover, :focus-visible) { color: #fff; }
-#playpause { min-width: 4.5em; }
+nav {
+  position: absolute;
+  bottom: 1.5rem;
+  left: 50%;
+  translate: -50%;
+  display: flex;
+  align-items: center;
+  gap: .25rem;
+  padding: .4rem;
+  border-radius: 99rem;
+  transition: opacity .6s;
+}
+nav button { display: grid; place-items: center; width: 3.25rem; height: 3.25rem; border-radius: 50%; transition: background .2s, scale .2s; }
+nav button:is(:hover, :focus-visible) { background: rgb(255 255 255 / .14); }
+nav button:active { scale: .92; }
+#playpause svg { width: 2.1rem; height: 2.1rem; }
+[data-status="playing"] .i-play, body:not([data-status="playing"]) .i-pause { display: none; }
+:root:fullscreen nav .i-expand, :root:not(:fullscreen) .i-shrink { display: none; }
 #stage.idle, #stage.idle * { cursor: none; }
 #stage.idle nav:not(:has(:focus-visible)) { opacity: 0; }
 .nowplaying > img { transition: opacity .4s; }
@@ -232,12 +270,12 @@ nav button:is(:hover, :focus-visible) { color: #fff; }
   position: fixed;
   z-index: 3;
   top: 1.5rem;
-  right: 1.5rem;
+  left: 50%;
+  translate: -50%;
+  width: max-content;
   max-width: calc(100% - 3rem);
   padding: .75rem 1.25rem;
-  border: 1px solid var(--matcha);
-  border-radius: 99rem;
-  background: #000;
+  border-radius: 1.5rem;
 }
 
 /* a black layer, since a filter on a 4K page would cost every frame; the notices stay above it */
@@ -251,17 +289,16 @@ body::after {
   pointer-events: none;
 }
 
-/* top left is clear of the words, the cover and the buttons, and above the dashboard title */
+/* the top right is clear of the words, the cover, the buttons and the dashboard title */
 #hint {
   position: fixed;
   z-index: 3;
-  top: .75rem;
-  left: 1.5rem;
-  padding: .35rem .9rem;
+  top: 1.5rem;
+  right: 1.5rem;
+  padding: .6rem 1.1rem;
   border-radius: 99rem;
-  background: rgb(0 0 0 / .7);
   font-size: 1rem;
-  font-weight: 700;
+  font-weight: 600;
   pointer-events: none;
   opacity: 0;
   transition: opacity .4s;
@@ -272,5 +309,6 @@ body::after {
   /* ids, to outrank the two scale rules above */
   #dashboard[inert], #stage[inert] { transform: none; filter: none; }
   .glow i::before, #art { animation: none; }
-  .nowplaying { transition: none; }
+  .nowplaying, #playlists button, nav button { transition: none; }
+  #playlists button, nav button { scale: none !important; }
 }

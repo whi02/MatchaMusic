@@ -99,16 +99,14 @@ function render() {
   $('bar-title').textContent = title;
   $('title').textContent = title;
   $('artist').textContent = track?.artist ?? (status === 'playing' ? '재생은 계속됩니다' : '');
-  const label = status === 'playing' ? '일시정지' : '재생';
-  $('playpause').textContent = label;
-  $('playpause').ariaLabel = label;
+  $('playpause').ariaLabel = $('playpause').title = status === 'playing' ? '일시정지' : '재생';
 
   if (track?.id === artId) return;
   artId = track?.id;
   artTries = 0;
   clearTimeout(artTimer);
   // dropping src cancels the previous request, so late art never shows up
-  $('art').hidden = true;
+  $('art').hidden = $('bar-art').hidden = true;
   $('art').removeAttribute('src');
   if (artId) loadArt();
 }
@@ -169,6 +167,7 @@ function playlistItem({ id, name, count }) {
   size.className = 'count';
   size.textContent = `${count}곡`;
   button.append(label, size);
+  button.insertAdjacentHTML('beforeend', '<svg aria-hidden="true"><use href="#i-play"/></svg>');
   button.ariaLabel = `${name}, ${count}곡 재생`;
   button.onclick = async () => {
     const wasPlaying = state.status === 'playing';
@@ -238,7 +237,10 @@ $('home').onclick = goHome;
 // a clicked button must not take focus, or Space would press it again
 document.querySelector('#stage nav').onmousedown = (event) => event.preventDefault();
 $('fullscreen').onclick = toggleFullscreen;
-$('art').onload = () => ($('art').hidden = false);
+$('art').onload = () => {
+  $('bar-art').src = $('art').src;
+  $('art').hidden = $('bar-art').hidden = false;
+};
 // a streaming song's art can arrive late
 const ART_WAITS = [3000, 6000, 12_000, 24_000];
 $('art').onerror = () => {
