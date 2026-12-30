@@ -15,22 +15,29 @@ test('LRC: fractions, repeated stamps, meta tags, order', () => {
   assert.deepEqual(texts(lines), ['tin drum', 'paper boat', 'tin drum']);
 });
 
-test('LRC: words share the lit time by character count', () => {
-  // 4 characters light for 4 * 0.35 + 0.5 = 1.9 s, the next line is far away
-  assert.deepEqual(shape(parseLrc('[00:01.00]abc d\n[00:30.00]x')), [
-    [1, 2.9, ['abc ', 1, 2.425], ['d', 2.425, 2.9]],
-    [30, 30.85, ['x', 30, 30.85]],
+test('LRC: words share the lit time by syllables, however they are spelled', () => {
+  // 5 syllables of 0.36 * 0.7 s and 0.2 s of tail, the next line is far away
+  assert.deepEqual(shape(parseLrc('[00:01.00]the strengths beautiful\n[00:30.00]x')), [
+    [1, 2.46, ['the ', 1, 1.292], ['strengths ', 1.292, 1.584], ['beautiful', 1.584, 2.46]],
+    [30, 30.452, ['x', 30, 30.452]],
+  ]);
+});
+
+test('LRC: Korean goes by the character, and a line of signs still has a time', () => {
+  assert.deepEqual(shape(parseLrc('[00:01.00]나는 바다로\n[00:30.00]♪ ♪')), [
+    [1, 3, ['나는 ', 1, 1.8], ['바다로', 1.8, 3]],
+    [30, 30.704, ['♪ ', 30, 30.352], ['♪', 30.352, 30.704]],
   ]);
 });
 
 test('LRC: the next line or a blank line cuts the lit time short, blanks are dropped', () => {
-  const lines = parseLrc('[00:01.00]abcd\n[00:02.00]efgh\n[00:02.50]\n[00:20.00]  ');
-  assert.deepEqual(lines.map((l) => [l.start, l.end]), [[1, 2], [2, 2.5]]);
+  const lines = parseLrc('[00:01.00]abcd\n[00:01.20]efgh\n[00:01.40]\n[00:20.00]  ');
+  assert.deepEqual(lines.map((l) => [l.start, l.end]), [[1, 1.2], [1.2, 1.4]]);
 });
 
 test('LRC: rows at one time keep the first text, over a translation or a blank', () => {
   const lines = parseLrc('[00:01.00]abcd\n[00:01.00]번역\n[00:01.00]\n[00:02.00]\n[00:02.00]efgh\n[00:02.00]번역');
-  assert.deepEqual(lines.map((l) => [ms(l.start), ms(l.end)]), [[1, 2], [2, 3.9]]);
+  assert.deepEqual(lines.map((l) => [ms(l.start), ms(l.end)]), [[1, 1.452], [2, 2.452]]);
   assert.deepEqual(texts(lines), ['abcd', 'efgh']);
 });
 
@@ -93,7 +100,7 @@ test('Lyricsfile: scalar styles, word ends, lines without words', () => {
   ]);
   assert.equal(lines.length, 3);
   // no word timing: estimated like an LRC line, not stretched to end_ms
-  assert.deepEqual(shape(lines.slice(2)), [[10, 12.95, ['say ', 10, 11.264], ['"hi"', 11.264, 12.95]]]);
+  assert.deepEqual(shape(lines.slice(2)), [[10, 10.704, ['say ', 10, 10.352], ['"hi"', 10.352, 10.704]]]);
 });
 
 test('Lyricsfile: a shape we cannot read throws', () => {

@@ -4,26 +4,38 @@ const { version } = JSON.parse(readFileSync(new URL('./package.json', import.met
 const SEARCH = 'https://lrclib.net/api/search';
 const CACHE_SIZE = 50;
 
-const sizeOf = (text) => [...text.replace(/\s/g, '')].length;
+const BEAT = 0.36; // seconds one Korean, Chinese or Japanese character is sung
+const LATIN = 0.7; // beats of a syllable in the other scripts
+const CJK = '\\p{sc=Hangul}\\p{sc=Han}\\p{sc=Hiragana}\\p{sc=Katakana}';
+const ONE_BEAT = new RegExp(`[${CJK}]`, 'gu');
+const SPELLED = new RegExp(`[^\\P{L}${CJK}]+|\\d`, 'gu');
 
-// Splits a line into words and shares start..end among them by character count.
-function spread(text, start, end) {
-  const unspaced = !/\s/.test(text) && /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text);
-  const parts = unspaced ? [...text] : text.match(/\S+\s*/g);
-  const total = sizeOf(text);
-  let done = 0;
-  const now = () => start + ((end - start) * done) / total;
-  return parts.map((part) => {
-    const from = now();
-    done += sizeOf(part);
-    return { text: part, start: from, end: now() };
-  });
+// How long a word takes to sing. Letters mislead: "strengths" is as short as "the".
+function beatsOf(word) {
+  const text = word.normalize('NFC').toLowerCase();
+  let beats = text.match(ONE_BEAT)?.length ?? 0;
+  for (const [run] of text.matchAll(SPELLED)) {
+    // a syllable has one group of vowels, and a last e is mostly silent
+    const sung = run.replace(/(?<=.)e$/, '');
+    beats += LATIN * (sung.match(/[aeiouyà-ÿ]+/g)?.length ?? Math.ceil(sung.length / 2));
+  }
+  return beats || LATIN;
 }
 
-// A line without word timing stays lit for a time that fits its length, not until the next one.
+// A line without word timing: its words share the time it takes to sing, not the time until the next line.
 function estimate(text, start, limit = Infinity) {
-  const end = Math.min(limit, start + sizeOf(text) * 0.35 + 0.5);
-  return { start, end, words: spread(text, start, end) };
+  const unspaced = !/\s/.test(text) && /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text);
+  const parts = (unspaced ? [...text] : text.match(/\S+\s*/g)).map((part) => [part, beatsOf(part)]);
+  const total = parts.reduce((sum, [, beats]) => sum + beats, 0);
+  const end = Math.min(limit, start + total * BEAT + 0.2);
+  let done = 0;
+  const now = () => start + ((end - start) * done) / total;
+  const words = parts.map(([part, beats]) => {
+    const from = now();
+    done += beats;
+    return { text: part, start: from, end: now() };
+  });
+  return { start, end, words };
 }
 
 export function parseLrc(text) {
