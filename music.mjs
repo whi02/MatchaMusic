@@ -45,7 +45,7 @@ function run() {
       out.at = Date.now();
       // one call, so a track change cannot pair one song's id with another's title
       const t = music.currentTrack.properties();
-      out.track = { id: t.persistentID, title: t.name, artist: t.artist, album: t.album, duration: t.duration || 0 };
+      out.track = { id: t.persistentID, title: t.name, artist: t.artist, album: t.album, genre: t.genre, duration: t.duration || 0 };
     } catch (e) {}
   }
   return JSON.stringify(out);

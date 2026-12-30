@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { apartAt, cameraAt, floorAt, glide, hasDarkEdge, heldAt, iconFor, lineIndexAt, nextBrightness, nextView, offsetHint, offsetKey, paceAt, parseBrightness, parseOffset, pickColors, positionAt, quietAt, toRows } from '../public/logic.js';
+import { apartAt, cameraAt, floorAt, glide, hasDarkEdge, heldAt, iconFor, lineIndexAt, nextBrightness, nextView, offsetHint, offsetKey, paceAt, parseBrightness, parseOffset, pickColors, positionAt, quietAt, roundnessOf, toRows } from '../public/logic.js';
 
 const state = (status, id = 'A', more = {}) => ({
   status,
@@ -364,4 +364,25 @@ test('apartAt: the cover rests whole, comes apart, drifts and gathers again', ()
 
 test('apartAt: it never jumps', () => {
   for (let t = 0; t < 90; t += 1 / 30) assert.ok(Math.abs(apartAt(t + 1 / 30) - apartAt(t)) < 0.01, `at ${t}`);
+});
+
+// one word of `letters` Korean characters every second
+const sungAt = (letters) => Array.from({ length: 20 }, (_, i) => ({ text: '가'.repeat(letters), start: i, end: i + 1 }));
+
+test('roundnessOf: a slow song is round, a fast one is sharp', () => {
+  assert.equal(roundnessOf(sungAt(1)), 1);
+  assert.ok(roundnessOf(sungAt(2)) > 0.5);
+  assert.ok(roundnessOf(sungAt(3)) < 0.1);
+  assert.equal(roundnessOf(sungAt(5)), 0);
+});
+
+test('roundnessOf: the genre pulls it either way, in English or Korean', () => {
+  const plain = roundnessOf(sungAt(2), 'Pop');
+  for (const genre of ['Hip-Hop/Rap', 'Korean Rock', 'Dance', '랩/힙합']) assert.ok(roundnessOf(sungAt(2), genre) < plain, genre);
+  for (const genre of ['Jazz', 'R&B/Soul', '발라드']) assert.ok(roundnessOf(sungAt(2), genre) > plain, genre);
+});
+
+test('roundnessOf: rests do not count as slow singing', () => {
+  const rested = sungAt(5).map((row, i) => (i < 10 ? row : { ...row, start: row.start + 60, end: row.end + 60 }));
+  assert.ok(roundnessOf(rested) < 0.02);
 });

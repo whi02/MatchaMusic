@@ -272,3 +272,21 @@ export function apartAt(t) {
   const u = (t % (rest + open + drift + close)) - rest;
   return u < open + drift ? ease(u / open) : 1 - ease((u - open - drift) / close);
 }
+
+const SHARP = /hip.?hop|\brap\b|rock|metal|punk|electronic|dance|house|techno|힙합|랩|록|메탈|일렉|댄스/i;
+const SOFT = /classical|jazz|soul|r&b|ballad|acoustic|folk|country|soundtrack|클래식|재즈|소울|발라드|어쿠스틱|포크/i;
+
+// 0 for sharp corners, 1 for round ones: how fast the song is sung, and a nudge from its genre
+export function roundnessOf(rows, genre = '') {
+  let sung = 0; // Korean characters; about three Latin letters take as long as one
+  let seconds = 0;
+  rows.forEach(({ text, start, end }, i) => {
+    const letters = text.match(/[\p{L}\p{N}]/gu)?.length ?? 0;
+    const whole = text.match(/[\p{sc=Hangul}\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}]/gu)?.length ?? 0;
+    sung += whole + (letters - whole) * 0.36;
+    seconds += Math.min((rows[i + 1]?.start ?? end) - start, 2); // not the rests
+  });
+  const nudge = SHARP.test(genre) ? 0.25 : SOFT.test(genre) ? -0.25 : 0;
+  // most songs are sung at 2 to 3.8 a second, half of them under 2.7
+  return (1 - clamp((sung / seconds - 1.8) / 1.4 + nudge, 0, 1)) ** 2;
+}

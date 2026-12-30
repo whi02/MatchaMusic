@@ -1,4 +1,4 @@
-import { cameraAt, floorAt, glide, hasDarkEdge, heldAt, iconFor, lineIndexAt, offsetHint, offsetKey, paceAt, parseOffset, pickColors, positionAt, quietAt, toRows } from './logic.js';
+import { cameraAt, floorAt, glide, hasDarkEdge, heldAt, iconFor, lineIndexAt, offsetHint, offsetKey, paceAt, parseOffset, pickColors, positionAt, quietAt, roundnessOf, toRows } from './logic.js';
 
 const $ = (id) => document.getElementById(id);
 const stage = $('stage');
@@ -84,6 +84,7 @@ async function load() {
   if (mine.signal.aborted) return; // the song changed while we were waiting
   if (body?.lines?.length) {
     rows = toRows(body.lines);
+    box.style.setProperty('--round', roundnessOf(rows, track.genre).toFixed(2));
     return run();
   }
   // the next read looks again, and only while the stage is visible

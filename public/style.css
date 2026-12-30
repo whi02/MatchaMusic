@@ -160,7 +160,7 @@ svg {
   content: '';
   position: absolute;
   inset: .06em 0 0;
-  border-radius: .16em;
+  border-radius: calc(var(--round, 0) * .5em); /* set for each song */
   /* the lightness cap keeps white text at 3:1 or better on every album color */
   background: oklch(from color-mix(in srgb, var(--c1) 74%, #000) min(l, .6) c h);
   opacity: var(--box);
