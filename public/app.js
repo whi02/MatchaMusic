@@ -17,8 +17,13 @@ let ownExit = false;
 let listed; // the answer on screen, so an unchanged list keeps its focus and scroll
 let listMissing = false;
 let loading;
+let problem = ''; // why the last state read failed
+let failure = ''; // the last action that failed, shown for a moment
+let failureTimer;
+let plays = 0; // play clicks so far
+let playing = Promise.resolve();
 
-const reachable = () => state && !blocked(state.status) && $('offline').hidden;
+const reachable = () => state && !blocked(state.status) && !problem;
 const loadArt = () => ($('art').src = `/api/artwork?id=${encodeURIComponent(artId)}`);
 
 // rewriting the same text would make screen readers announce it again
@@ -26,10 +31,23 @@ function say(id, text) {
   if ($(id).textContent !== text) $(id).textContent = text;
 }
 
-function warn(text) {
+function notify() {
+  const text = [problem, failure].filter(Boolean).join(' ');
   say('offline', text);
   $('offline').hidden = !text;
+}
+
+function warn(text) {
+  problem = text;
+  notify();
   if (text) keepAwake(false); // the monitor may sleep while nothing can be read
+}
+
+function fail(text) {
+  clearTimeout(failureTimer);
+  failure = text;
+  notify();
+  if (text) failureTimer = setTimeout(fail, 4000, '');
 }
 
 function show(next) {
@@ -114,6 +132,10 @@ async function post(path, body) {
   return ok;
 }
 
+async function control(action) {
+  fail((await post('/api/control', { action })) ? '' : '음악 앱을 조작하지 못했습니다');
+}
+
 function playlistItem({ id, name, count }) {
   const item = document.createElement('li');
   const button = document.createElement('button');
@@ -130,8 +152,12 @@ function playlistItem({ id, name, count }) {
     const wasPlaying = state.status === 'playing';
     const seen = leaves;
     enterFullscreen();
-    const ok = await post('/api/play', { playlistId: id });
-    say('library-message', ok ? '' : '재생하지 못했습니다');
+    const mine = ++plays;
+    // one at a time, so the last click wins; a click that is overtaken, or would launch a closed app, is never sent
+    playing = playing.then(() => mine === plays && !blocked(state.status) && post('/api/play', { playlistId: id }));
+    const ok = await playing;
+    if (mine !== plays) return;
+    fail(ok ? '' : '재생하지 못했습니다');
     // switching playlists does not change the status, so nextView cannot move the view
     if (ok && wasPlaying && seen === leaves && active(state.status)) show('stage');
   };
@@ -183,7 +209,7 @@ document.addEventListener('fullscreenchange', () => {
 });
 
 for (const button of document.querySelectorAll('[data-action]')) {
-  button.onclick = () => post('/api/control', { action: button.dataset.action });
+  button.onclick = () => control(button.dataset.action);
 }
 $('bar').onclick = () => show('stage');
 $('home').onclick = goHome;
@@ -192,8 +218,9 @@ document.querySelector('#stage nav').onmousedown = (event) => event.preventDefau
 $('fullscreen').onclick = toggleFullscreen;
 $('art').onload = () => ($('art').hidden = false);
 // a streaming song's art can arrive late
+const ART_WAITS = [3000, 6000, 12_000, 24_000];
 $('art').onerror = () => {
-  if (artTries++ < 3) artTimer = setTimeout(loadArt, 3000);
+  if (artTries < ART_WAITS.length) artTimer = setTimeout(loadArt, ART_WAITS[artTries++]);
   else $('art').removeAttribute('src');
 };
 
@@ -206,7 +233,7 @@ document.addEventListener('keydown', (event) => {
     if (event.target.closest('button')) return;
     event.preventDefault();
     // any command but open would launch a closed Music app
-    if (!event.repeat && state && !blocked(state.status)) post('/api/control', { action: 'playpause' });
+    if (!event.repeat && state && !blocked(state.status)) control('playpause');
   } else if (event.code === 'KeyF' && !event.repeat) {
     toggleFullscreen();
   } else if (event.key === 'Escape') {
