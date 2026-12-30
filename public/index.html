@@ -6,6 +6,8 @@
   <title>MatchaMusic</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/style.css">
+  <!-- not a module, so that a dimmed screen never paints at full brightness first -->
+  <script>try { const b = localStorage.getItem('brightness'); if (b === '60' || b === '30') document.documentElement.style.setProperty('--dim', 1 - b / 100); } catch {}</script>
   <script type="module" src="/app.js"></script>
 </head>
 <body>

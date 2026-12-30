@@ -1,4 +1,4 @@
-import { nextView } from './logic.js';
+import { nextBrightness, nextView, parseBrightness } from './logic.js';
 import { keepAwake, nudge, updateStage } from './stage.js';
 
 const $ = (id) => document.getElementById(id);
@@ -21,6 +21,10 @@ let problem = ''; // why the last state read failed
 let failure = ''; // the last action that failed, shown for a moment
 let failureTimer;
 let hintTimer;
+let brightness = 100;
+try {
+  brightness = parseBrightness(localStorage.getItem('brightness'));
+} catch {} // storage can be blocked
 let plays = 0; // play clicks so far
 let playing = Promise.resolve();
 
@@ -57,6 +61,15 @@ function hint(text) {
   say('hint', text);
   $('hint').classList.add('on');
   hintTimer = setTimeout(() => $('hint').classList.remove('on'), 1500);
+}
+
+function dim() {
+  brightness = nextBrightness(brightness);
+  document.documentElement.style.setProperty('--dim', 1 - brightness / 100);
+  try {
+    localStorage.setItem('brightness', brightness);
+  } catch {}
+  hint(`밝기 ${brightness}%`);
 }
 
 function show(next) {
@@ -245,6 +258,8 @@ document.addEventListener('keydown', (event) => {
     if (!event.repeat && state && !blocked(state.status)) control('playpause');
   } else if (event.code === 'KeyF' && !event.repeat) {
     toggleFullscreen();
+  } else if (event.code === 'KeyB' && !event.repeat) {
+    dim();
   } else if (event.key === 'Escape') {
     goHome();
   } else if ((event.code === 'ArrowLeft' || event.code === 'ArrowRight') && !event.shiftKey && view === 'stage') {

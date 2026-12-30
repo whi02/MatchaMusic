@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cameraAt, floorAt, glide, hasDarkEdge, heldAt, iconFor, lineIndexAt, nextView, offsetHint, offsetKey, parseOffset, pickColors, positionAt, quietAt, toRows } from '../public/logic.js';
+import { cameraAt, floorAt, glide, hasDarkEdge, heldAt, iconFor, lineIndexAt, nextBrightness, nextView, offsetHint, offsetKey, parseBrightness, parseOffset, pickColors, positionAt, quietAt, toRows } from '../public/logic.js';
 
 const state = (status, id = 'A', more = {}) => ({
   status,
@@ -325,4 +325,14 @@ test('offsetHint: says which way the lyrics moved', () => {
   assert.equal(offsetHint(-3), '가사 0.3초 늦게');
   assert.equal(offsetHint(-100), '가사 10.0초 늦게');
   assert.equal(offsetHint(0), '가사 시간 원래대로');
+});
+
+test('brightness steps 100, 60, 30 and around', () => {
+  assert.deepEqual([100, 60, 30].map(nextBrightness), [60, 30, 100]);
+});
+
+test('parseBrightness: a missing or bad stored value is full brightness', () => {
+  assert.equal(parseBrightness('60'), 60);
+  assert.equal(parseBrightness('30'), 30);
+  for (const stored of [null, '', '0', '45', 'dark']) assert.equal(parseBrightness(stored), 100, String(stored));
 });

@@ -227,7 +227,7 @@ nav button:is(:hover, :focus-visible) { color: #fff; }
 
 #offline {
   position: fixed;
-  z-index: 1;
+  z-index: 3;
   top: 1.5rem;
   right: 1.5rem;
   max-width: calc(100% - 3rem);
@@ -235,6 +235,17 @@ nav button:is(:hover, :focus-visible) { color: #fff; }
   border: 1px solid var(--matcha);
   border-radius: 99rem;
   background: #000;
+}
+
+/* a black layer, since a filter on a 4K page would cost every frame; the notices stay above it */
+body::after {
+  content: '';
+  position: fixed;
+  z-index: 2;
+  inset: 0;
+  background: #000;
+  opacity: var(--dim, 0);
+  pointer-events: none;
 }
 
 /* top left is clear of the words, the cover and the buttons, and above the dashboard title */
