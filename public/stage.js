@@ -17,6 +17,7 @@ let retry;
 let rows = [];
 const onScreen = new Map(); // row index -> its element and size
 let current;
+let settled; // the row index and floor whose words have stopped moving
 let shownAt; // seconds into the song, AHEAD included
 let offset = 0; // tenths of a second the lyrics of this song come early
 let songKey;
@@ -133,7 +134,7 @@ function addRow(index) {
 function clear() {
   onScreen.clear();
   box.replaceChildren();
-  current = undefined;
+  current = settled = undefined;
 }
 
 const lens = (d) => 1 / (1 + 1.25 * d * d);
@@ -190,7 +191,10 @@ function run() {
   stage.classList.toggle('quiet', quietAt(rows, index, t));
   if (index < floor) clear();
   else {
-    place(index, floor, t);
+    // a word stands still from 0.2 s after it starts until the next one: nothing to draw
+    const still = t - rows[index].start > 0.2 && `${index} ${floor}`;
+    if (!still || still !== settled) place(index, floor, t);
+    settled = still;
     if (index !== current) pulse();
     current = index;
   }

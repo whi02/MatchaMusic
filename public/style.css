@@ -163,7 +163,7 @@ h1 {
   position: absolute;
   inset: calc(50% - 60vmax);
   background: conic-gradient(transparent 4%, var(--c1) 16%, var(--c1) 34%, transparent 47%, transparent 53%, var(--c2) 66%, var(--c1) 84%, transparent 96%);
-  animation: spin 16s linear infinite;
+  animation: spin 16s steps(480) infinite; /* 30 a second look the same as 60 and cost half */
 }
 /* the line */
 .glow i:nth-child(1) {
@@ -178,7 +178,7 @@ h1 {
   mask: linear-gradient(to right, var(--fade)), linear-gradient(to left, var(--fade)), linear-gradient(var(--fade)), linear-gradient(to top, var(--fade));
 }
 .glow i:nth-child(3) { --reach: 17vmin; opacity: .4; }
-.glow i:nth-child(3)::before { animation-duration: 23s; animation-direction: reverse; }
+.glow i:nth-child(3)::before { animation-duration: 23s; animation-timing-function: steps(690); animation-direction: reverse; }
 @keyframes spin { to { transform: rotate(1turn); } }
 #stage[inert] .glow i::before, [data-status="paused"] .glow i::before { animation-play-state: paused; }
 [data-status="paused"] #glows { opacity: .3; }
@@ -202,7 +202,7 @@ h1 {
   height: min(66vh, 60vw);
   object-fit: cover;
   border-radius: 1.6vh;
-  animation: breathe 14s ease-in-out infinite alternate;
+  animation: breathe 14s steps(210) infinite alternate;
 }
 /* a cover with dark edges melts into the black */
 #art.dark {
