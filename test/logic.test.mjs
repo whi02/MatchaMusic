@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cameraAt, floorAt, glide, hasDarkEdge, heldAt, iconFor, lineIndexAt, nextBrightness, nextView, offsetHint, offsetKey, paceAt, parseBrightness, parseOffset, pickColors, positionAt, quietAt, toRows } from '../public/logic.js';
+import { apartAt, cameraAt, floorAt, glide, hasDarkEdge, heldAt, iconFor, lineIndexAt, nextBrightness, nextView, offsetHint, offsetKey, paceAt, parseBrightness, parseOffset, pickColors, positionAt, quietAt, toRows } from '../public/logic.js';
 
 const state = (status, id = 'A', more = {}) => ({
   status,
@@ -355,4 +355,16 @@ test('paceAt: a rest is 0', () => {
 test('paceAt: words that share a row all count', () => {
   const pairs = evenly(1).map((row) => ({ ...row, text: 'la la' }));
   assert.equal(paceAt(pairs, 25), paceAt(evenly(2), 25));
+});
+
+test('apartAt: the cover rests whole, comes apart, drifts and gathers again', () => {
+  for (const t of [0, 6, 12, 42, 48]) assert.equal(apartAt(t), 0, `rest at ${t}`);
+  assert.equal(apartAt(15.5), 0.5);
+  for (const t of [19, 27, 35]) assert.equal(apartAt(t), 1, `drifting at ${t}`);
+  assert.equal(apartAt(38.5), 0.5);
+  assert.equal(apartAt(57.5), 0.5); // the next cycle
+});
+
+test('apartAt: it never jumps', () => {
+  for (let t = 0; t < 90; t += 1 / 30) assert.ok(Math.abs(apartAt(t + 1 / 30) - apartAt(t)) < 0.01, `at ${t}`);
 });

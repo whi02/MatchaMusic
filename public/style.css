@@ -209,6 +209,9 @@ h1 {
   --edge: transparent, #000 12%, #000 88%, transparent;
   mask: linear-gradient(var(--edge)) intersect, linear-gradient(90deg, var(--edge));
 }
+#cover { position: absolute; pointer-events: none; transition: opacity .4s; }
+[data-status="paused"] #cover { opacity: .4; }
+.nowplaying > div { position: relative; } /* the title stays above the dust */
 #art[src][hidden] { display: block !important; visibility: hidden; } /* holds its place while loading */
 @keyframes breathe { to { transform: scale(1.05); } }
 #stage[inert] #art, [data-status="paused"] #art { animation-play-state: paused; }

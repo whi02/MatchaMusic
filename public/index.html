@@ -9,6 +9,7 @@
   <!-- not a module, so that a dimmed screen never paints at full brightness first -->
   <script>try { const b = localStorage.getItem('brightness'); if (b === '60' || b === '30') document.documentElement.style.setProperty('--dim', 1 - b / 100); } catch {}</script>
   <script type="module" src="/app.js"></script>
+  <script type="module" src="/cover.js"></script>
 </head>
 <body>
   <p id="offline" role="alert" hidden></p>

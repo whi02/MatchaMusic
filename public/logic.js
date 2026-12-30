@@ -260,3 +260,17 @@ export function paceAt(rows, t) {
   }
   return clamp((words / 6 - SLOW) / (FAST_SINGING - SLOW), 0, 1);
 }
+
+// seconds: a long rest keeps the sharp cover the normal sight
+export const COVER = { rest: 12, open: 7, drift: 16, close: 7 };
+export const ease = (x) => {
+  const u = clamp(x, 0, 1);
+  return u * u * u * (u * (u * 6 - 15) + 10);
+};
+
+// 0 is the plain cover, 1 is fully drifting
+export function apartAt(t) {
+  const { rest, open, drift, close } = COVER;
+  const u = (t % (rest + open + drift + close)) - rest;
+  return u < open + drift ? ease(u / open) : 1 - ease((u - open - drift) / close);
+}
